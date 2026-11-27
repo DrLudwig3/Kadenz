@@ -14,7 +14,10 @@ namespace Kadenz.Net
     /// </summary>
     public sealed class CrewPlayer : NetworkBehaviour
     {
-        private static readonly List<CrewPlayer> s_all = new List<CrewPlayer>();
+        // Keyed by NetworkManager so several managers in one process (integration tests) stay apart.
+        private static readonly Dictionary<NetworkManager, List<CrewPlayer>> s_byManager =
+            new Dictionary<NetworkManager, List<CrewPlayer>>();
+        private static readonly List<CrewPlayer> s_none = new List<CrewPlayer>();
 
         [SerializeField] private PlayerMotor _motor;
         [SerializeField] private PlayerInputReader _input;
@@ -33,9 +36,13 @@ namespace Kadenz.Net
         private DashState _hostDash;
         private Vec2 _hostDashDirection;
         private double _hostStaggerUntil = double.NegativeInfinity;
+        private NetworkManager _registeredWith;
 
-        /// <summary>Every spawned crew member on this machine.</summary>
-        public static IReadOnlyList<CrewPlayer> All => s_all;
+        /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
+        public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
+
+        public static IReadOnlyList<CrewPlayer> AllFor(NetworkManager networkManager) =>
+            networkManager != null && s_byManager.TryGetValue(networkManager, out var list) ? list : s_none;
 
         public ulong PlayerId => OwnerClientId;
         public int Slot => _slot.Value;
@@ -50,18 +57,25 @@ namespace Kadenz.Net
 
         private HubTuning Tuning => _motor.Tuning;
 
-        public static CrewPlayer Find(ulong playerId)
+        public static CrewPlayer Find(ulong playerId) => FindFor(NetworkManager.Singleton, playerId);
+
+        public static CrewPlayer FindFor(NetworkManager networkManager, ulong playerId)
         {
-            foreach (var player in s_all)
+            foreach (var player in AllFor(networkManager))
             {
                 if (player.PlayerId == playerId) return player;
             }
             return null;
         }
 
+        private CrewSession Session => CrewSession.For(_registeredWith);
+
         public override void OnNetworkSpawn()
         {
-            s_all.Add(this);
+            _registeredWith = NetworkManager;
+            if (!s_byManager.TryGetValue(_registeredWith, out var list)) s_byManager[_registeredWith] = list = new List<CrewPlayer>();
+            list.Add(this);
+
             _ownerDash = new DashState(Tuning.ToDashConfig());
             _hostDash = new DashState(Tuning.ToDashConfig());
             _slot.OnValueChanged += OnSlotChanged;
@@ -70,15 +84,19 @@ namespace Kadenz.Net
             _controller.enabled = IsOwner;
             _input.SetActive(IsOwner);
 
-            if (IsServer && CrewSession.Current != null) CrewSession.Current.RegisterPlayer(this);
+            if (IsServer && Session != null) Session.RegisterPlayer(this);
         }
 
         public override void OnNetworkDespawn()
         {
-            s_all.Remove(this);
+            if (_registeredWith != null && s_byManager.TryGetValue(_registeredWith, out var list))
+            {
+                list.Remove(this);
+                if (list.Count == 0) s_byManager.Remove(_registeredWith);
+            }
             _slot.OnValueChanged -= OnSlotChanged;
             _input.SetActive(false);
-            if (IsServer && CrewSession.Current != null) CrewSession.Current.UnregisterPlayer(this);
+            if (IsServer && Session != null) Session.UnregisterPlayer(this);
         }
 
         private void OnSlotChanged(int previous, int current) => RefreshIdentity();
@@ -93,7 +111,7 @@ namespace Kadenz.Net
         {
             if (!IsSpawned) return;
 
-            var session = CrewSession.Current;
+            var session = Session;
             var active = session == null || session.PlayersActive;
             _visuals.SetHidden(!active);
 
@@ -113,16 +131,10 @@ namespace Kadenz.Net
             }
 
             var now = Time.timeAsDouble;
-            if (_input.DashPressed && !_motor.IsStaggered && _ownerDash.CanDash(now))
+            if (_input.DashPressed)
             {
                 var move = _input.Move;
-                var direction = move.sqrMagnitude > 0.01f ? new Vector3(move.x, 0f, move.y) : transform.forward;
-                if (_motor.StartDash(direction))
-                {
-                    _ownerDash.TryStart(now);
-                    direction.Normalize();
-                    RequestDashRpc(new Vector2(direction.x, direction.z));
-                }
+                TryDash(move.sqrMagnitude > 0.01f ? new Vector3(move.x, 0f, move.y) : transform.forward);
             }
 
             if (_input.InteractPressed) TryInteract();
@@ -134,13 +146,25 @@ namespace Kadenz.Net
             _visuals.SetCooldown(_ownerDash.Readiness(now), true);
         }
 
+        /// <summary>Owner only: starts a dash locally (prediction) and asks the host to validate it.</summary>
+        internal bool TryDash(Vector3 direction)
+        {
+            var now = Time.timeAsDouble;
+            if (!IsOwner || _motor.IsStaggered || !_ownerDash.CanDash(now) || !_motor.StartDash(direction)) return false;
+            _ownerDash.TryStart(now);
+            direction.y = 0f;
+            direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : transform.forward;
+            RequestDashRpc(new Vector2(direction.x, direction.z));
+            return true;
+        }
+
         /// <summary>Walking into someone pushes both apart gently instead of blocking.</summary>
         private Vector3 SoftPush()
         {
             var push = Vector3.zero;
             var minDistance = Tuning.PlayerRadius * 2f;
             var me = transform.position;
-            foreach (var other in s_all)
+            foreach (var other in AllFor(_registeredWith))
             {
                 if (other == this || !other.IsSpawned) continue;
                 var offset = me - other.transform.position;
@@ -195,13 +219,13 @@ namespace Kadenz.Net
         [Rpc(SendTo.Server)]
         private void RequestInteractRpc(string interactionId)
         {
-            if (CrewSession.Current != null) CrewSession.Current.HandleInteract(this, interactionId);
+            if (Session != null) Session.HandleInteract(this, interactionId);
         }
 
         [Rpc(SendTo.Server)]
         private void RequestReturnRpc()
         {
-            if (CrewSession.Current != null) CrewSession.Current.RequestReturn(this);
+            if (Session != null) Session.RequestReturn(this);
         }
 
         // ---------- owner side ----------

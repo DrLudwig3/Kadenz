@@ -35,7 +35,7 @@ namespace Kadenz.Net
 
             GUILayout.BeginArea(new Rect(10, 10, 260, 60), GUI.skin.box);
             var role = nm.IsHost ? "Host" : nm.IsConnectedClient ? "Client" : "Connecting...";
-            GUILayout.Label($"{role} (id {nm.LocalClientId})  players: {CrewPlayer.All.Count}");
+            GUILayout.Label($"{role} (id {nm.LocalClientId})  players: {CrewPlayer.AllFor(nm).Count}");
             if (GUILayout.Button("Disconnect")) _connection.Disconnect();
             GUILayout.EndArea();
         }

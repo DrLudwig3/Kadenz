@@ -45,7 +45,15 @@ namespace Kadenz.Net
         private readonly Dictionary<ulong, (Vector3 target, float deadline)> _pendingPlacements =
             new Dictionary<ulong, (Vector3, float)>();
 
-        public static CrewSession Current { get; private set; }
+        // Keyed by NetworkManager so several managers in one process (integration tests) stay apart.
+        private static readonly Dictionary<NetworkManager, CrewSession> s_byManager = new Dictionary<NetworkManager, CrewSession>();
+        private NetworkManager _registeredWith;
+
+        /// <summary>The session of the running game (the game has one network manager).</summary>
+        public static CrewSession Current => For(NetworkManager.Singleton);
+
+        public static CrewSession For(NetworkManager networkManager) =>
+            networkManager != null && s_byManager.TryGetValue(networkManager, out var session) ? session : null;
 
         public FlowState State => _state.Value;
 
@@ -68,9 +76,13 @@ namespace Kadenz.Net
         internal RoleSlots Slots => _slots;
         internal HubFlow Flow => _flow;
 
+        /// <summary>Tests only: use other tuning (e.g. a longer countdown). Must be called before spawning.</summary>
+        internal void SetTuningForTests(HubTuning tuning) => _tuning = tuning;
+
         public override void OnNetworkSpawn()
         {
-            Current = this;
+            _registeredWith = NetworkManager;
+            s_byManager[_registeredWith] = this;
             if (!IsServer) return;
 
             _slots = new RoleSlots();
@@ -80,12 +92,13 @@ namespace Kadenz.Net
             _flow.StateChanged += OnFlowStateChanged;
             NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
 
-            foreach (var player in CrewPlayer.All) RegisterPlayer(player);
+            foreach (var player in CrewPlayer.AllFor(NetworkManager)) RegisterPlayer(player);
         }
 
         public override void OnNetworkDespawn()
         {
-            if (Current == this) Current = null;
+            if (_registeredWith != null && s_byManager.TryGetValue(_registeredWith, out var current) && current == this)
+                s_byManager.Remove(_registeredWith);
             if (!IsServer) return;
             _flow.StateChanged -= OnFlowStateChanged;
             if (NetworkManager != null && NetworkManager.SceneManager != null)
@@ -210,18 +223,19 @@ namespace Kadenz.Net
 
         private void OnLoadEventCompleted(string sceneName, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
         {
-            if (sceneName == SceneNames.CrewRoom)
-            {
-                _zoneTracker.Reset();
-                _referee.Reset();
-                _flow.OnHubLoaded();
-                foreach (var player in _players) Place(player);
-                _crewRoomReady.Value = true;
-            }
-            else if (sceneName == SceneNames.Mission)
-            {
-                _flow.OnMissionLoaded();
-            }
+            if (sceneName == SceneNames.CrewRoom) OnCrewRoomLoaded();
+            else if (sceneName == SceneNames.Mission) _flow.OnMissionLoaded();
+            PublishState();
+        }
+
+        /// <summary>Host: everyone has the crew room loaded. Tests call this after loading the scene themselves.</summary>
+        internal void OnCrewRoomLoaded()
+        {
+            _zoneTracker.Reset();
+            _referee.Reset();
+            _flow.OnHubLoaded();
+            foreach (var player in _players) Place(player);
+            _crewRoomReady.Value = true;
             PublishState();
         }
     }

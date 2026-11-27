@@ -16,12 +16,12 @@ namespace Kadenz.Net
         private void Update()
         {
             // Zone visuals live in the crew room scene; feed them the replicated state every frame.
-            var session = CrewSession.Current;
+            var session = CrewSession.For(_networkManager);
             var room = CrewRoom.Active;
             if (session == null || room == null) return;
             foreach (var zone in room.Zones)
             {
-                var occupant = CrewPlayer.Find(session.OccupantOf(zone.Role));
+                var occupant = CrewPlayer.FindFor(_networkManager, session.OccupantOf(zone.Role));
                 var countdown = session.State == FlowState.Counting ? session.Countdown : -1f;
                 if (occupant != null) zone.Show(occupant.DisplayName, occupant.Color, countdown);
                 else zone.Show(null, Color.clear, -1f);
@@ -30,7 +30,7 @@ namespace Kadenz.Net
 
         private void OnGUI()
         {
-            var session = CrewSession.Current;
+            var session = CrewSession.For(_networkManager);
             if (session == null || !_networkManager.IsListening) return;
             EnsureStyles();
 
@@ -61,9 +61,9 @@ namespace Kadenz.Net
                 ? _networkManager.LocalClient.PlayerObject.GetComponent<CrewPlayer>()
                 : null;
 
-        private static string NameOf(ulong playerId)
+        private string NameOf(ulong playerId)
         {
-            var player = CrewPlayer.Find(playerId);
+            var player = CrewPlayer.FindFor(_networkManager, playerId);
             return player != null ? player.DisplayName : "free";
         }
 

@@ -1,0 +1,26 @@
+{
+    "name": "Kadenz.Tests.PlayMode",
+    "rootNamespace": "Kadenz.Tests.PlayMode",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Kadenz.Core",
+        "Kadenz.Hub",
+        "Kadenz.Net",
+        "Unity.Netcode.Runtime",
+        "Unity.Netcode.Runtime.Tests"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

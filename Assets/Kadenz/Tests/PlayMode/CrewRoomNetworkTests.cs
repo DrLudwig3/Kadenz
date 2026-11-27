@@ -1,0 +1,223 @@
+using System.Collections;
+using Kadenz.Core;
+using Kadenz.Hub;
+using Kadenz.Net;
+using NUnit.Framework;
+using Unity.Netcode;
+using Unity.Netcode.TestHelpers.Runtime;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Kadenz.Tests.PlayMode
+{
+    /// <summary>
+    /// Acceptance 10: host + 2 clients with the real player and session prefabs and the real crew room.
+    /// Players are moved by host-sent teleports and an owner-side dash, so every check goes through
+    /// the actual replication path.
+    /// </summary>
+#if UNITY_EDITOR
+    public class CrewRoomNetworkTests : NetcodeIntegrationTest
+    {
+        private const string PlayerPrefabPath = "Assets/Kadenz/Prefabs/PF_CrewPlayer.prefab";
+        private const string SessionPrefabPath = "Assets/Kadenz/Prefabs/PF_CrewSession.prefab";
+        private const string TuningPath = "Assets/Kadenz/Settings/HubTuning.asset";
+
+        private GameObject _playerPrefab;
+        private GameObject _sessionPrefab;
+        private HubTuning _tuning;
+        private CrewSession _serverSession;
+
+        protected override int NumberOfClients => 2;
+
+        protected override void OnOneTimeSetup()
+        {
+            _playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+            _sessionPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SessionPrefabPath);
+            // A long countdown keeps the flow in Counting while the tests look at it (no mission scene load).
+            _tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<HubTuning>(TuningPath));
+            _tuning.CountdownSeconds = 60f;
+        }
+
+        protected override void OnOneTimeTearDown()
+        {
+            Object.DestroyImmediate(_tuning);
+        }
+
+        protected override void OnServerAndClientsCreated()
+        {
+            foreach (var networkManager in m_NetworkManagers)
+            {
+                // The framework's own default player prefab stays registered (it exists in the scene),
+                // but our crew player is spawned for every connection.
+                networkManager.AddNetworkPrefab(m_PlayerPrefab);
+                networkManager.NetworkConfig.PlayerPrefab = _playerPrefab;
+                networkManager.AddNetworkPrefab(_playerPrefab);
+                networkManager.AddNetworkPrefab(_sessionPrefab);
+            }
+        }
+
+        protected override IEnumerator OnServerAndClientsConnected()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.CrewRoom, LoadSceneMode.Additive);
+            Assert.That(CrewRoom.Active, Is.Not.Null, "crew room scene did not load");
+
+            var instance = Object.Instantiate(_sessionPrefab).GetComponent<NetworkObject>();
+            instance.GetComponent<CrewSession>().SetTuningForTests(_tuning);
+            SpawnObjectInstance(instance, m_ServerNetworkManager);
+            _serverSession = instance.GetComponent<CrewSession>();
+
+            yield return WaitForConditionOrTimeOut(() =>
+                System.Array.TrueForAll(m_ClientNetworkManagers, nm => CrewSession.For(nm) != null));
+            AssertOnTimeout("clients did not receive the crew session");
+
+            _serverSession.OnCrewRoomLoaded();
+            yield return WaitForConditionOrTimeOut(AllPlayersAtSpawnPoints);
+            AssertOnTimeout("players were not placed at their spawn points");
+        }
+
+        protected override IEnumerator OnTearDown()
+        {
+            var scene = SceneManager.GetSceneByName(SceneNames.CrewRoom);
+            if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+        }
+
+        private bool AllPlayersAtSpawnPoints()
+        {
+            var room = CrewRoom.Active;
+            foreach (var player in CrewPlayer.AllFor(m_ServerNetworkManager))
+            {
+                if (player.Slot < 0) return false;
+                var offset = player.transform.position - room.SpawnPoint(player.Slot).position;
+                offset.y = 0f;
+                if (offset.magnitude > 0.3f) return false;
+            }
+            return CrewPlayer.AllFor(m_ServerNetworkManager).Count == NumberOfClients + 1;
+        }
+
+        private ulong ClientId(int index) => m_ClientNetworkManagers[index].LocalClientId;
+
+        private CrewPlayer ServerCopyOf(ulong playerId) => CrewPlayer.FindFor(m_ServerNetworkManager, playerId);
+
+        private static Vector3 ZoneCenter(Role role) => CrewRoom.Active.ZoneFor(role).Anchor.position;
+
+        private IEnumerator OccupyBothZones()
+        {
+            ServerCopyOf(ClientId(0)).SendTeleport(ZoneCenter(Role.Engineer), 0f);
+            ServerCopyOf(ClientId(1)).SendTeleport(ZoneCenter(Role.Pilot), 0f);
+            yield return WaitForConditionOrTimeOut(() =>
+                _serverSession.State == FlowState.Counting
+                && _serverSession.OccupantOf(Role.Engineer) == ClientId(0)
+                && _serverSession.OccupantOf(Role.Pilot) == ClientId(1));
+            AssertOnTimeout($"host did not start the countdown (state {_serverSession.State}, " +
+                            $"engineer {_serverSession.OccupantOf(Role.Engineer)}, pilot {_serverSession.OccupantOf(Role.Pilot)})");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayersSpawn_WithDistinctSlots_OnEveryInstance()
+        {
+            foreach (var networkManager in m_NetworkManagers)
+            {
+                var players = CrewPlayer.AllFor(networkManager);
+                Assert.That(players.Count, Is.EqualTo(3), $"{networkManager.name} sees {players.Count} players");
+            }
+
+            yield return WaitForConditionOrTimeOut(() =>
+            {
+                foreach (var networkManager in m_ClientNetworkManagers)
+                {
+                    foreach (var serverCopy in CrewPlayer.AllFor(m_ServerNetworkManager))
+                    {
+                        var clientCopy = CrewPlayer.FindFor(networkManager, serverCopy.PlayerId);
+                        if (clientCopy == null || clientCopy.Slot != serverCopy.Slot) return false;
+                    }
+                }
+                return true;
+            });
+            AssertOnTimeout("slots did not replicate");
+
+            var slots = new System.Collections.Generic.HashSet<int>();
+            foreach (var player in CrewPlayer.AllFor(m_ServerNetworkManager)) slots.Add(player.Slot);
+            Assert.That(slots, Is.EquivalentTo(new[] { 0, 1, 2 }));
+        }
+
+        [UnityTest]
+        public IEnumerator BothZonesOccupied_StartsCountdown_SeenByBothClients()
+        {
+            yield return OccupyBothZones();
+
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_ClientNetworkManagers, nm =>
+            {
+                var session = CrewSession.For(nm);
+                return session.State == FlowState.Counting
+                    && session.Countdown > 0f
+                    && session.OccupantOf(Role.Engineer) == ClientId(0)
+                    && session.OccupantOf(Role.Pilot) == ClientId(1);
+            }));
+            AssertOnTimeout("clients did not see the countdown and the occupants");
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingZone_CancelsCountdown_OnHostAndClients()
+        {
+            yield return OccupyBothZones();
+
+            ServerCopyOf(ClientId(1)).SendTeleport(Vector3.zero, 0f);
+
+            yield return WaitForConditionOrTimeOut(() =>
+                _serverSession.State == FlowState.Idle && _serverSession.OccupantOf(Role.Pilot) == CrewSession.NoPlayer
+                && CrewSession.For(m_ClientNetworkManagers[0]).State == FlowState.Idle);
+            AssertOnTimeout("leaving the zone did not cancel the countdown");
+        }
+
+        [UnityTest]
+        public IEnumerator ClientDisconnect_DuringCountdown_CancelsAndFreesZone()
+        {
+            yield return OccupyBothZones();
+            var remaining = m_ClientNetworkManagers[0];
+
+            yield return StopOneClient(m_ClientNetworkManagers[1]);
+
+            yield return WaitForConditionOrTimeOut(() =>
+                _serverSession.State == FlowState.Idle
+                && _serverSession.OccupantOf(Role.Pilot) == CrewSession.NoPlayer
+                && _serverSession.OccupantOf(Role.Engineer) == remaining.LocalClientId
+                && CrewSession.For(remaining).State == FlowState.Idle);
+            AssertOnTimeout("disconnect did not cancel the countdown or free the zone");
+        }
+
+        [UnityTest]
+        public IEnumerator DashIntoZoneOccupant_KnocksThemOut_AndFreesZone()
+        {
+            var target = ClientId(1);
+            var dasher = ClientId(0);
+            var pilotZone = ZoneCenter(Role.Pilot);
+
+            ServerCopyOf(target).SendTeleport(pilotZone, 0f);
+            ServerCopyOf(dasher).SendTeleport(pilotZone + new Vector3(0f, 0f, 1.6f), 180f);
+            yield return WaitForConditionOrTimeOut(() =>
+                _serverSession.OccupantOf(Role.Pilot) == target
+                && (ServerCopyOf(dasher).transform.position - (pilotZone + new Vector3(0f, 0f, 1.6f))).magnitude < 0.3f);
+            AssertOnTimeout("setup: target not in the pilot zone or dasher not in place");
+
+            var ownerCopy = CrewPlayer.FindFor(m_ClientNetworkManagers[0], dasher);
+            // Dash towards open floor: behind the zone on the other side stands the cockpit lift, which would stop the knockback.
+            Assert.That(ownerCopy.TryDash(Vector3.back), Is.True, "owner could not dash");
+
+            var sawStagger = false;
+            yield return WaitForConditionOrTimeOut(() =>
+            {
+                sawStagger |= ServerCopyOf(target).IsStaggered;
+                return sawStagger && _serverSession.OccupantOf(Role.Pilot) != target;
+            });
+            AssertOnTimeout($"bump did not knock the occupant out (staggered seen: {sawStagger}, pilot {_serverSession.OccupantOf(Role.Pilot)})");
+
+            var area = CrewRoom.Active.ZoneFor(Role.Pilot).Area;
+            Assert.That(area.Contains(ServerCopyOf(target).FloorPosition), Is.False);
+        }
+    }
+#endif
+}
