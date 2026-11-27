@@ -376,8 +376,8 @@ namespace Kadenz.Editor
             Primitive(PrimitiveType.Cube, "SM_Ground", root.transform, new Vector3(0f, -0.1f, 0f), new Vector3(14f, 0.2f, 8f), Mat("M_Floor"));
             var cockpit = Primitive(PrimitiveType.Cube, "SM_CockpitMarker", root.transform, new Vector3(3.5f, 1f, 0f), new Vector3(1.6f, 2f, 1.6f), Mat("M_Zone"));
             var engineering = Primitive(PrimitiveType.Cube, "SM_EngineeringMarker", root.transform, new Vector3(-3.5f, 1f, 0f), new Vector3(1.6f, 2f, 1.6f), Mat("M_Zone"));
-            var cockpitLabel = Label("CockpitLabel", root.transform, new Vector3(3.5f, 2.9f, 0f), 0.14f);
-            var engineeringLabel = Label("EngineeringLabel", root.transform, new Vector3(-3.5f, 2.9f, 0f), 0.14f);
+            var cockpitLabel = Label("CockpitLabel", root.transform, new Vector3(3.5f, 2.2f, 0f), 0.07f);
+            var engineeringLabel = Label("EngineeringLabel", root.transform, new Vector3(-3.5f, 2.2f, 0f), 0.07f);
             var view = root.AddComponent<MissionStubView>();
             Assign(view, "_cockpitMarker", cockpit.GetComponent<Renderer>());
             Assign(view, "_engineeringMarker", engineering.GetComponent<Renderer>());

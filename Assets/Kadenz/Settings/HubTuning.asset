@@ -27,3 +27,6 @@ MonoBehaviour:
   CountdownSeconds: 2
   MissionStubSeconds: 6
   ZoneSize: 2
+  MaxPlayers: 4
+  DashValidationTolerance: 0.15
+  InteractRange: 1.6

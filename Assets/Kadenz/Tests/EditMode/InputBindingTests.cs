@@ -1,0 +1,102 @@
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Kadenz.Tests.EditMode
+{
+    /// <summary>Acceptance 2: keyboard and gamepad drive the same actions, together and after hot-plugging.</summary>
+    public class InputBindingTests : InputTestFixture
+    {
+        private const string ActionsPath = "Assets/Kadenz/Hub/KadenzControls.inputactions";
+
+        private InputActionAsset _asset;
+        private InputAction _move;
+        private InputAction _dash;
+        private InputAction _interact;
+
+        public override void Setup()
+        {
+            base.Setup();
+            _asset = InputActionAsset.FromJson(File.ReadAllText(ActionsPath));
+            var map = _asset.FindActionMap("Crew", true);
+            _move = map.FindAction("Move", true);
+            _dash = map.FindAction("Dash", true);
+            _interact = map.FindAction("Interact", true);
+            map.FindAction("Throw", true);
+            map.Enable();
+        }
+
+        public override void TearDown()
+        {
+            Object.DestroyImmediate(_asset);
+            base.TearDown();
+        }
+
+        [Test]
+        public void Keyboard_WasdMoves_SpaceDashes_EInteracts()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+
+            Press(keyboard.dKey);
+            Assert.That(_move.ReadValue<Vector2>().x, Is.EqualTo(1f).Within(1e-3f));
+            Release(keyboard.dKey);
+
+            Press(keyboard.wKey);
+            Assert.That(_move.ReadValue<Vector2>().y, Is.EqualTo(1f).Within(1e-3f));
+            Release(keyboard.wKey);
+
+            Press(keyboard.spaceKey);
+            Assert.That(_dash.WasPressedThisFrame(), Is.True);
+            Release(keyboard.spaceKey);
+
+            Press(keyboard.eKey);
+            Assert.That(_interact.WasPressedThisFrame(), Is.True);
+        }
+
+        [Test]
+        public void Gamepad_StickMoves_SouthDashes_WestInteracts()
+        {
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+
+            Set(gamepad.leftStick, new Vector2(0f, 1f));
+            Assert.That(_move.ReadValue<Vector2>().y, Is.GreaterThan(0.9f));
+            Set(gamepad.leftStick, Vector2.zero);
+
+            Press(gamepad.buttonSouth);
+            Assert.That(_dash.WasPressedThisFrame(), Is.True);
+            Release(gamepad.buttonSouth);
+
+            Press(gamepad.buttonWest);
+            Assert.That(_interact.WasPressedThisFrame(), Is.True);
+        }
+
+        [Test]
+        public void KeyboardAndGamepad_WorkAtTheSameTime()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+
+            Set(gamepad.leftStick, new Vector2(-1f, 0f));
+            Assert.That(_move.ReadValue<Vector2>().x, Is.LessThan(-0.9f));
+
+            Press(keyboard.spaceKey);
+            Assert.That(_dash.WasPressedThisFrame(), Is.True);
+        }
+
+        [Test]
+        public void GamepadPluggedInLater_WorksImmediately_AndUnpluggingKeepsKeyboard()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            Press(gamepad.buttonSouth);
+            Assert.That(_dash.WasPressedThisFrame(), Is.True);
+            Release(gamepad.buttonSouth);
+
+            InputSystem.RemoveDevice(gamepad);
+            Press(keyboard.aKey);
+            Assert.That(_move.ReadValue<Vector2>().x, Is.EqualTo(-1f).Within(1e-3f));
+        }
+    }
+}

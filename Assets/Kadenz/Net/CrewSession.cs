@@ -37,6 +37,14 @@ namespace Kadenz.Net
         private BumpReferee _referee;
         private string _pendingScene;
 
+        // After the host places a player, their old position is still replicated until the owner has
+        // applied the teleport. Until then the player is ignored for zones, so a stale position inside
+        // a zone cannot start a countdown right after returning from the mission.
+        private const float PlacementTolerance = 0.5f;
+        private const float PlacementTimeout = 3f;
+        private readonly Dictionary<ulong, (Vector3 target, float deadline)> _pendingPlacements =
+            new Dictionary<ulong, (Vector3, float)>();
+
         public static CrewSession Current { get; private set; }
 
         public FlowState State => _state.Value;
@@ -97,6 +105,7 @@ namespace Kadenz.Net
         internal void UnregisterPlayer(CrewPlayer player)
         {
             if (!IsServer || !_players.Remove(player)) return;
+            _pendingPlacements.Remove(player.PlayerId);
             _flow.OnPlayerRemoved(player.PlayerId);
             PublishState();
         }
@@ -116,7 +125,18 @@ namespace Kadenz.Net
             var room = CrewRoom.Active;
             if (room == null) return;
             var spawn = room.SpawnPoint(player.Slot);
+            _pendingPlacements[player.PlayerId] = (spawn.position, Time.time + PlacementTimeout);
             player.SendTeleport(spawn.position, spawn.eulerAngles.y);
+        }
+
+        private bool IsPlaced(CrewPlayer player)
+        {
+            if (!_pendingPlacements.TryGetValue(player.PlayerId, out var pending)) return true;
+            var offset = player.transform.position - pending.target;
+            offset.y = 0f;
+            if (offset.magnitude > PlacementTolerance && Time.time < pending.deadline) return false;
+            _pendingPlacements.Remove(player.PlayerId);
+            return true;
         }
 
         internal void HandleInteract(CrewPlayer player, string interactionId)
@@ -141,7 +161,10 @@ namespace Kadenz.Net
             if (PlayersActive && room != null)
             {
                 _positions.Clear();
-                foreach (var player in _players) _positions.Add(new PlayerPosition(player.PlayerId, player.FloorPosition));
+                foreach (var player in _players)
+                {
+                    if (IsPlaced(player)) _positions.Add(new PlayerPosition(player.PlayerId, player.FloorPosition));
+                }
                 foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
                 _zoneTracker.Update(_zoneAreas, _positions);
                 _referee.Update(_players, Time.timeAsDouble);
