@@ -1,0 +1,20 @@
+{
+    "name": "Kadenz.Net",
+    "rootNamespace": "Kadenz.Net",
+    "references": [
+        "Kadenz.Core",
+        "Kadenz.Hub",
+        "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

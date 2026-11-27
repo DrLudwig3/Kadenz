@@ -1,0 +1,19 @@
+{
+    "name": "Kadenz.MissionStub",
+    "rootNamespace": "Kadenz.MissionStub",
+    "references": [
+        "Kadenz.Core",
+        "Kadenz.Hub",
+        "Kadenz.Net",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
