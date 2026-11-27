@@ -4,7 +4,7 @@
 
 ## Status
 
-- **Active WP:** WP7 (network integration test + release build)
+- **Active WP:** none. Slice 0 is complete pending the human review below (WP0–WP8 done).
 - **Branch:** `slice-0` (pushed to `origin`)
 - **Mode:** the human asked (2026-11-27) to finish slice 0 **without further human intervention**. The three human checkpoints (after WP3, WP5, WP6) are therefore *deferred*: each one below records what was self-tested, and the "Human review" section lists what a human should still try. Look and feel needs a human; nothing here claims it feels good.
 
@@ -19,8 +19,8 @@
 | WP4 Greybox + zones | done | Greybox built by `ContentBuilder` (primitives), `RoleZone` visuals (colour/frame/label/countdown), `CrewRoom`, map table with empty `Interactable` + `Anchor_Interact_MapTable`, `Spawn_01..04`. |
 | WP5 Bump | done (checkpoint 2 deferred) | Host-side `BumpReferee` (swept check), owner applies `KnockbackRpc`, replicated stagger wobble, soft push between players. |
 | WP6 Flow through network | done (checkpoint 3 deferred) | `CrewSession` runs `RoleSlots`/`HubFlow`/`ZoneTracker` on the host, replicates state, loads `Mission_Stub` and returns; disconnect/rejoin handled. |
-| WP7 Net test + build | in progress | `BuildScript` exists (release + dev). |
-| WP8 Hand-off | todo | |
+| WP7 Net test + build | done | `CrewRoomNetworkTests` (NGO `NetcodeIntegrationTest`, host + 2 clients, real prefabs and crew room): 5 tests, green 3 runs in a row. Release build (`Builds/Windows`) 0 errors / 0 warnings; release host + dev client smoke-tested. |
+| WP8 Hand-off | done | `README.md`: onboarding, controls, tuning, layout, art swap conventions, tests/builds, known issues. |
 
 ## Self-test log (Editor host + development build client, driven through the Pipeline)
 
@@ -56,20 +56,49 @@ Inputs came from a virtual gamepad on each side; the client build was driven thr
 - The whole session (all players, including extras) loads the stub mission scene; extras see "You are watching". Keeping extras in the hub needs additive/per-client scenes and is out of scope.
 - Only the launched crew can end the stub mission early (Interact: E / gamepad X).
 - Max 4 players (`HubTuning.MaxPlayers`); a 5th connection is refused with a reason.
-- `CrewRoom.Active`, `CrewSession.Current` and `CrewPlayer.All` are static scene/session registries (no `Find` at runtime). They are the only static access points.
+- `CrewRoom.Active` (scene registry) and the per-NetworkManager session/player registries are the only static access points (no `Find` at runtime).
+- Session/player registries are keyed by `NetworkManager` (`CrewSession.For`, `CrewPlayer.AllFor`), so host and clients can run in one process for integration tests; `Current`/`All` are conveniences for the single-session game.
+- Pressing Play in a game scene starts from `Boot`; other scenes (e.g. the test runner's) are not redirected.
 - Placeholder labels use legacy `TextMesh` with the built-in font and IMGUI for HUD/debug UI (no TextMeshPro, no binary font assets).
 - Pipeline runtime server is enabled for **development** builds only (`ENABLE_RUNTIME_PIPELINE_DEV`), for automated tests. Release builds do not contain it.
 
 ## Known issues
 
 - An abrupt client crash (no clean quit) is only noticed by the host after Unity Transport's disconnect timeout (~30 s default). The room recovers afterwards (tested).
-- The host only notices a client after its scene load finishes; while a dead client delays a scene load, the host waits (NGO behaviour) until the disconnect is detected.
+- If a client dies while a scene load is in progress, the host waits for it (NGO behaviour) until the disconnect is detected, then returns to the crew room.
+- Bumping a pilot-zone occupant straight towards the cockpit lift does not eject them: the lift blocks the knockback.
+- The template's `Assets/InputSystem_Actions.inputactions` is registered as the Input System's project-wide asset (preloaded); unused by the game.
+- `Packages/manifest.json` has NGO under `testables`, so the Test Runner also lists NGO's own tests.
+
+## Test status (last run)
+
+- EditMode: 59/59 passed (`Kadenz.Tests.EditMode`).
+- PlayMode: 5/5 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
+- Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
+
+## Acceptance criteria (spec §2) — how each was checked
+
+1. Host + second instance join, see each other — manual two-instance runs (Editor host + build client, release host + dev client) + PlayMode `PlayersSpawn_WithDistinctSlots_OnEveryInstance`. *Smoothness: human.*
+2. Keyboard + gamepad, fixed camera, both at once, hot-plug — `InputBindingTests`; gamepad driven in play. *Real keyboard/gamepad in hand: human.*
+3. Dash ≈3× for 0.2 s, 1.5 s cooldown, visible feedback — `DashStateTests`; in play (refused during cooldown); bar over head + HUD.
+4. Bump: knockback, ~0.5 s stagger, host decides, soft push — `BumpResolverTests`, manual (2.26 m knockback), PlayMode dash test.
+5. Zones: one per zone, one zone per player, free on leave, visuals — `RoleSlotsTests`, `ZoneTrackerTests`, manual + screenshots.
+6. Countdown 2 s, visible, cancels on leave/bump/disconnect — `HubFlowTests`, PlayMode tests, manual.
+7. Bump out of zone frees it and cancels — `BumpOutOfZoneTests`, PlayMode `DashIntoZoneOccupant_...`, manual.
+8. Launch → stub mission with roles → return, zones free — manual (timer and Interact) + `HubFlowTests.FullCycle_...`.
+9. Disconnect frees zone and cancels; room keeps working; rejoin — PlayMode `ClientDisconnect_...`, manual quit + rejoin.
+10. Automated tests — see above.
+11. Standalone build — `BuildScript` release build, 0 errors.
 
 ## Next steps
 
-- WP7: PlayMode network integration test with 2 clients (NGO `NetcodeIntegrationTest`), release build without errors.
-- WP8: README hand-off.
+- Human review (below). Feed tuning feedback into `HubTuning.asset`.
+- After review: stretch WP9 (pick up / throw a teacup) only if wanted.
 
 ## Human review (deferred checkpoints)
 
-To be filled in WP8.
+The agent cannot judge feel or look. Please play 5 minutes with two instances (see README "10-minute onboarding"), ideally two people with a gamepad each, and check:
+
+- **Checkpoint 1 (movement/dash):** walk speed and acceleration, turn speed, dash length and cooldown, whether the cooldown bar is readable, camera angle/framing. Tuning: `MoveSpeed`, `Acceleration`, `TurnSpeedDegrees`, `DashSpeedMultiplier`, `DashDuration`, `DashCooldown`.
+- **Checkpoint 2 (bump):** knockback distance and stagger length, whether hits feel fair (host decides; on the client there is network delay), soft push when walking into someone. Tuning: `BumpImpulse`, `StaggerDuration`, `BumpRadius`, `SoftPushStrength`.
+- **Checkpoint 3 (flow):** zone readability (who holds which role), countdown length and visibility, the transition to the stub mission and back, disconnect/rejoin from a second machine on the LAN. Tuning: `CountdownSeconds`, `MissionStubSeconds`, `ZoneSize` (then rebuild content).

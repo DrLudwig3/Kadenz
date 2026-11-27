@@ -21,4 +21,10 @@
 | Dash/bump numbers | Starting values in the spec; tune at the first human checkpoint | WP3 / WP5 |
 | Voice chat / quick comms | Open | First online playtest |
 | Crew art details | Face style, outfit variants, player colour accents | Character art |
-| Unity 6.5 LTS status | Check in Unity Hub; pinned version stays either way | WP0 |
+| Unity 6.5 LTS status | Pinned to 6000.5.10f1 (installed on the dev machine). LTS status not checked by the agent; pinned version stays either way | WP0 (resolved: pinned) |
+| Extras during a mission | All connected players load the mission scene (non-crew see "watching"). Keeping extras in the hub needs additive or per-client scenes | Mission structure / 3+ player playtests |
+| Crash detection time | A crashed client is detected after Unity Transport's ~30 s timeout. Could lower `DisconnectTimeoutMS` / heartbeat, at the risk of drops on hitches | Online hardening |
+| Client-side feel of bumps | Host decides bumps from its (slightly delayed) view of client positions; on high latency hits may look off on the client. Options: lag compensation, client prediction of knockback | First online (non-LAN) playtest |
+| Pilot zone next to the lift | Bumping the pilot towards the lift cannot eject them (the lift blocks knockback). Fine as cover, or move the zone off the lift | Layout pass / checkpoint feedback |
+| Real HUD/UI | IMGUI placeholders for host/join, HUD, mission stub; legacy TextMesh labels. Replace with UI Toolkit/uGUI + proper fonts | Menus / lobby UI |
+
