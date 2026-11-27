@@ -19,7 +19,7 @@ Read `docs/GAME_BRIEF.md` for the full picture. **Current focus: Slice 0 — net
 | Language | C#, namespaces `Kadenz.*`. |
 | Platform | PC first. |
 
-Allowed packages for slice 0: URP, Input System, Netcode for GameObjects, Unity Transport, Test Framework, ProBuilder, Multiplayer Play Mode (optional). Anything else: ask first.
+Allowed packages for slice 0: URP, Input System, Netcode for GameObjects, Unity Transport, Test Framework, ProBuilder, Multiplayer Play Mode (optional), Unity Pipeline (`com.unity.pipeline`, the editor bridge driven by the `unity` CLI). Anything else: ask first.
 
 ## 3. Repository layout
 
@@ -49,7 +49,7 @@ PROGRESS.md     current status — update it constantly
 
 ## 5. Working in the Unity Editor
 
-- Use the **Unity Editor bridge (MCP)** to create/modify scenes, prefabs, components and to read the console. Never hand-write or hand-edit scene/prefab YAML.
+- Use the **Unity Editor bridge** (`unity` CLI + `com.unity.pipeline`: `unity status`, `unity command ...`) to create/modify scenes, prefabs, components and to read the console. Never hand-write or hand-edit scene/prefab YAML.
 - After every script change: wait for compilation, read the console, fix errors and warnings before continuing.
 - **Tests:** run through the bridge while the Editor is open. Command-line runs need the project closed in the Editor (Unity locks the project). Command-line templates (replace `<UnityExe>` with the path of the pinned editor):
   - EditMode: `<UnityExe> -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults TestResults/editmode.xml -logFile -`
