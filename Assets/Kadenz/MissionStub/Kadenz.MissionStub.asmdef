@@ -5,6 +5,7 @@
         "Kadenz.Core",
         "Kadenz.Hub",
         "Kadenz.Net",
+        "Unity.Netcode.Runtime",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

@@ -1,0 +1,530 @@
+using System.Collections.Generic;
+using System.Linq;
+using Kadenz.Core;
+using Kadenz.Hub;
+using Kadenz.MissionStub;
+using Kadenz.Net;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace Kadenz.Editor
+{
+    /// <summary>
+    /// Builds slice 0 content (layers, materials, prefabs, greybox scenes, build list) from code.
+    /// Each step overwrites what it generated before, so run it again after changing this file.
+    /// Art later replaces the visual children through prefab variants, not by editing this builder.
+    /// </summary>
+    public static class ContentBuilder
+    {
+        public const string PlayerLayerName = "Player";
+
+        private const string Root = ProjectAssets.Root;
+        private const string MaterialDir = Root + "/Materials";
+        private const string PrefabDir = Root + "/Prefabs";
+        private const string SceneDir = Root + "/Scenes";
+
+        public const string PlayerPrefabPath = PrefabDir + "/PF_CrewPlayer.prefab";
+        public const string SessionPrefabPath = PrefabDir + "/PF_CrewSession.prefab";
+        public const string NetworkManagerPrefabPath = PrefabDir + "/PF_NetworkManager.prefab";
+        public const string BootScenePath = SceneDir + "/" + SceneNames.Boot + ".unity";
+        public const string CrewRoomScenePath = SceneDir + "/" + SceneNames.CrewRoom + ".unity";
+        public const string MissionScenePath = SceneDir + "/" + SceneNames.Mission + ".unity";
+
+        private static readonly Dictionary<string, Material> s_materials = new Dictionary<string, Material>();
+
+        [MenuItem("Kadenz/Build/Everything")]
+        public static string BuildAll()
+        {
+            ProjectAssets.EnsureAll();
+            EnsurePlayerLayer();
+            BuildMaterials();
+            var player = BuildPlayerPrefab();
+            var session = BuildSessionPrefab();
+            var networkManager = BuildNetworkManagerPrefab(player, session);
+            BuildBootScene(networkManager);
+            BuildCrewRoomScene();
+            BuildMissionScene();
+            ConfigureBuildSettings();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.OpenScene(BootScenePath);
+            return "Built slice 0 content.";
+        }
+
+        // ---------- project settings ----------
+
+        public static int EnsurePlayerLayer()
+        {
+            var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tagManager.FindProperty("layers");
+            var index = -1;
+            for (var i = 8; i < layers.arraySize; i++)
+            {
+                var value = layers.GetArrayElementAtIndex(i).stringValue;
+                if (value == PlayerLayerName) { index = i; break; }
+                if (index < 0 && string.IsNullOrEmpty(value)) index = i;
+            }
+            layers.GetArrayElementAtIndex(index).stringValue = PlayerLayerName;
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+
+            // Players walk through each other's colliders; soft push and bumps are handled in code.
+            Physics.IgnoreLayerCollision(index, index, true);
+            return index;
+        }
+
+        private static void BuildMaterials()
+        {
+            EnsureFolder(MaterialDir);
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var unlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            Material(lit, "M_Floor", new Color(0.55f, 0.45f, 0.34f));
+            Material(lit, "M_Wall", new Color(0.42f, 0.33f, 0.26f));
+            Material(lit, "M_Prop", new Color(0.62f, 0.50f, 0.32f));
+            Material(lit, "M_Brass", new Color(0.72f, 0.58f, 0.28f));
+            Material(lit, "M_Table", new Color(0.36f, 0.25f, 0.16f));
+            Material(lit, "M_Player", Color.white);
+            Material(lit, "M_Zone", Color.white);
+            Material(lit, "M_UiBar", Color.white);
+            var trail = Material(unlit, "M_Trail", Color.white);
+            trail.SetFloat("_Surface", 1f); // transparent
+            trail.SetFloat("_Blend", 0f);
+            trail.SetOverrideTag("RenderType", "Transparent");
+            trail.renderQueue = (int)RenderQueue.Transparent;
+            trail.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            trail.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            trail.SetInt("_ZWrite", 0);
+            trail.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            EditorUtility.SetDirty(trail);
+        }
+
+        private static Material Material(Shader shader, string name, Color color)
+        {
+            var path = $"{MaterialDir}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            material.SetColor("_BaseColor", color);
+            EditorUtility.SetDirty(material);
+            s_materials[name] = material;
+            return material;
+        }
+
+        private static Material Mat(string name) => s_materials[name];
+
+        // ---------- prefabs ----------
+
+        private static GameObject BuildPlayerPrefab()
+        {
+            EnsureFolder(PrefabDir);
+            var tuning = ProjectAssets.EnsureTuning();
+            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ProjectAssets.InputActionsPath);
+            var layer = LayerMask.NameToLayer(PlayerLayerName);
+
+            var root = new GameObject("PF_CrewPlayer") { layer = layer };
+            var controller = root.AddComponent<CharacterController>();
+            controller.radius = tuning.PlayerRadius;
+            controller.height = tuning.PlayerHeight;
+            controller.center = new Vector3(0f, tuning.PlayerHeight * 0.5f, 0f);
+            controller.stepOffset = 0.3f;
+            controller.skinWidth = 0.02f;
+            controller.minMoveDistance = 0f;
+
+            root.AddComponent<NetworkObject>();
+            var networkTransform = root.AddComponent<NetworkTransform>();
+            networkTransform.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
+            networkTransform.SyncRotAngleX = false;
+            networkTransform.SyncRotAngleZ = false;
+            networkTransform.SyncScaleX = false;
+            networkTransform.SyncScaleY = false;
+            networkTransform.SyncScaleZ = false;
+            networkTransform.Interpolate = true;
+
+            var motor = root.AddComponent<PlayerMotor>();
+            var input = root.AddComponent<PlayerInputReader>();
+            var visuals = root.AddComponent<PlayerVisuals>();
+            var crew = root.AddComponent<CrewPlayer>();
+
+            // Visual children only: art replaces these through a prefab variant.
+            var visual = Child("Visual", root.transform, Vector3.zero);
+            var wobble = Child("Wobble", visual.transform, Vector3.zero);
+            var body = Primitive(PrimitiveType.Capsule, "SM_CrewBody", wobble.transform,
+                new Vector3(0f, tuning.PlayerHeight * 0.5f, 0f),
+                new Vector3(tuning.PlayerRadius * 2f, tuning.PlayerHeight * 0.5f, tuning.PlayerRadius * 2f),
+                Mat("M_Player"), collider: false);
+            // A nose so facing is readable.
+            Primitive(PrimitiveType.Cube, "SM_Nose", wobble.transform,
+                new Vector3(0f, tuning.PlayerHeight * 0.72f, tuning.PlayerRadius * 0.9f),
+                new Vector3(0.18f, 0.12f, 0.2f), Mat("M_Brass"), collider: false);
+
+            var nameTag = Label("NameTag", visual.transform, new Vector3(0f, tuning.PlayerHeight + 0.45f, 0f), 0.09f);
+
+            var trailObject = Child("DashTrail", visual.transform, new Vector3(0f, tuning.PlayerHeight * 0.4f, 0f));
+            var trail = trailObject.AddComponent<TrailRenderer>();
+            trail.time = 0.3f;
+            trail.widthMultiplier = tuning.PlayerRadius * 1.6f;
+            trail.minVertexDistance = 0.05f;
+            trail.sharedMaterial = Mat("M_Trail");
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            trail.emitting = false;
+
+            var cooldown = Child("CooldownBar", visual.transform, new Vector3(0f, tuning.PlayerHeight + 0.2f, 0f));
+            cooldown.AddComponent<Billboard>();
+            var back = Primitive(PrimitiveType.Cube, "Back", cooldown.transform, cooldown.transform.position, new Vector3(0.62f, 0.09f, 0.01f), Mat("M_UiBar"), collider: false);
+            SetRendererColor(back.GetComponent<Renderer>(), new Color(0.1f, 0.1f, 0.1f));
+            var fillPivot = Child("FillPivot", cooldown.transform, cooldown.transform.position + new Vector3(-0.3f, 0f, -0.01f));
+            var fill = Primitive(PrimitiveType.Cube, "Fill", fillPivot.transform, fillPivot.transform.position + new Vector3(0.3f, 0f, 0f), new Vector3(0.6f, 0.07f, 0.01f), Mat("M_UiBar"), collider: false);
+
+            Assign(motor, "_tuning", tuning);
+            Assign(motor, "_controller", controller);
+            Assign(input, "_actions", actions);
+            Assign(visuals, "_visualRoot", visual);
+            Assign(visuals, "_wobbleRoot", wobble.transform);
+            Assign(visuals, "_body", body.GetComponent<Renderer>());
+            Assign(visuals, "_nameTag", nameTag);
+            Assign(visuals, "_trail", trail);
+            Assign(visuals, "_cooldownRoot", cooldown);
+            Assign(visuals, "_cooldownFill", fillPivot.transform);
+            Assign(visuals, "_cooldownFillRenderer", fill.GetComponent<Renderer>());
+            Assign(crew, "_motor", motor);
+            Assign(crew, "_input", input);
+            Assign(crew, "_visuals", visuals);
+            Assign(crew, "_networkTransform", networkTransform);
+            Assign(crew, "_controller", controller);
+
+            return SavePrefab(root, PlayerPrefabPath);
+        }
+
+        private static GameObject BuildSessionPrefab()
+        {
+            var root = new GameObject("PF_CrewSession");
+            root.AddComponent<NetworkObject>();
+            var session = root.AddComponent<CrewSession>();
+            Assign(session, "_tuning", ProjectAssets.EnsureTuning());
+            return SavePrefab(root, SessionPrefabPath);
+        }
+
+        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session)
+        {
+            var root = new GameObject("PF_NetworkManager");
+            var networkManager = root.AddComponent<NetworkManager>();
+            var transport = root.AddComponent<UnityTransport>();
+            var connection = root.AddComponent<ConnectionController>();
+            var ui = root.AddComponent<ConnectionUI>();
+            var hud = root.AddComponent<CrewHud>();
+
+            networkManager.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = transport,
+                PlayerPrefab = player,
+                EnableSceneManagement = true,
+                ConnectionApproval = true,
+                TickRate = 60,
+            };
+            var prefabs = EnsurePrefabList(player, session);
+            networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
+
+            Assign(connection, "_networkManager", networkManager);
+            Assign(connection, "_transport", transport);
+            Assign(connection, "_sessionPrefab", session.GetComponent<NetworkObject>());
+            Assign(connection, "_tuning", ProjectAssets.EnsureTuning());
+            Assign(ui, "_connection", connection);
+            Assign(hud, "_networkManager", networkManager);
+
+            return SavePrefab(root, NetworkManagerPrefabPath);
+        }
+
+        private static NetworkPrefabsList EnsurePrefabList(params GameObject[] prefabs)
+        {
+            const string path = Root + "/Settings/NetworkPrefabs.asset";
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(path);
+            if (list == null)
+            {
+                list = ScriptableObject.CreateInstance<NetworkPrefabsList>();
+                AssetDatabase.CreateAsset(list, path);
+            }
+            foreach (var prefab in prefabs)
+            {
+                if (list.PrefabList.All(p => p.Prefab != prefab)) list.Add(new NetworkPrefab { Prefab = prefab });
+            }
+            EditorUtility.SetDirty(list);
+            return list;
+        }
+
+        // ---------- scenes ----------
+
+        private static void BuildBootScene(GameObject networkManagerPrefab)
+        {
+            var scene = NewScene();
+            var cam = Camera(new Vector3(0f, 1f, -10f), Quaternion.identity);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.16f, 0.12f, 0.09f);
+            var boot = new GameObject("Bootstrap");
+            Assign(boot.AddComponent<Bootstrapper>(), "_networkManagerPrefab", networkManagerPrefab.GetComponent<NetworkManager>());
+            Save(scene, BootScenePath);
+        }
+
+        private static void BuildCrewRoomScene()
+        {
+            var tuning = ProjectAssets.EnsureTuning();
+            var scene = NewScene();
+            Camera(new Vector3(0f, 12.5f, -8.9f), Quaternion.Euler(55f, 0f, 0f));
+            Sun();
+
+            // --- greybox (pure visuals + static colliders) ---
+            var greybox = new GameObject("Greybox").transform;
+            Primitive(PrimitiveType.Cube, "SM_Floor", greybox, new Vector3(0f, -0.1f, 0f), new Vector3(12f, 0.2f, 8f), Mat("M_Floor"));
+            Primitive(PrimitiveType.Cube, "SM_Wall_North", greybox, new Vector3(0f, 0.3f, 4.1f), new Vector3(12.4f, 0.6f, 0.2f), Mat("M_Wall"));
+            Primitive(PrimitiveType.Cube, "SM_Wall_South", greybox, new Vector3(0f, 0.3f, -4.1f), new Vector3(12.4f, 0.6f, 0.2f), Mat("M_Wall"));
+            Primitive(PrimitiveType.Cube, "SM_Wall_West", greybox, new Vector3(-6.1f, 0.3f, 0f), new Vector3(0.2f, 0.6f, 8f), Mat("M_Wall"));
+            Primitive(PrimitiveType.Cube, "SM_Wall_East", greybox, new Vector3(6.1f, 0.3f, 0f), new Vector3(0.2f, 0.6f, 8f), Mat("M_Wall"));
+            Primitive(PrimitiveType.Cube, "SM_EngineeringHatch", greybox, new Vector3(-5.5f, 0.6f, 0f), new Vector3(0.8f, 1.2f, 2.2f), Mat("M_Brass"));
+            Primitive(PrimitiveType.Cylinder, "SM_CockpitLift", greybox, new Vector3(5.3f, 1f, 0f), new Vector3(1.3f, 1f, 1.3f), Mat("M_Brass"));
+            Primitive(PrimitiveType.Cube, "SM_Crate_01", greybox, new Vector3(-1.9f, 0.35f, -2.7f), Vector3.one * 0.7f, Mat("M_Prop"));
+            Primitive(PrimitiveType.Cube, "SM_Crate_02", greybox, new Vector3(2.5f, 0.35f, 2.9f), Vector3.one * 0.7f, Mat("M_Prop"));
+            Primitive(PrimitiveType.Cube, "SM_Crate_03", greybox, new Vector3(-4.6f, 0.35f, 3.0f), Vector3.one * 0.7f, Mat("M_Prop"));
+            Primitive(PrimitiveType.Cylinder, "SM_Stool_01", greybox, new Vector3(1.9f, 0.225f, -2.5f), new Vector3(0.5f, 0.225f, 0.5f), Mat("M_Prop"));
+            Primitive(PrimitiveType.Cylinder, "SM_Stool_02", greybox, new Vector3(-2.9f, 0.225f, 2.7f), new Vector3(0.5f, 0.225f, 0.5f), Mat("M_Prop"));
+            Primitive(PrimitiveType.Cylinder, "SM_Stool_03", greybox, new Vector3(4.4f, 0.225f, -2.9f), new Vector3(0.5f, 0.225f, 0.5f), Mat("M_Prop"));
+
+            // --- logic ---
+            var logic = new GameObject("CrewRoom");
+            var room = logic.AddComponent<CrewRoom>();
+
+            var mapTable = new GameObject("MapTable");
+            mapTable.transform.SetParent(logic.transform);
+            mapTable.transform.position = new Vector3(0f, 0f, 2.6f);
+            Primitive(PrimitiveType.Cube, "SM_MapTable", mapTable.transform, new Vector3(0f, 0.45f, 2.6f), new Vector3(3f, 0.9f, 1.6f), Mat("M_Table"));
+            var mapAnchor = Child("Anchor_Interact_MapTable", mapTable.transform, new Vector3(0f, 0f, 1.45f));
+            var interactable = mapTable.AddComponent<Interactable>();
+            Assign(interactable, "_interactionId", "map_table");
+            Assign(interactable, "_anchor", mapAnchor.transform);
+
+            var engineer = BuildZone(logic.transform, Role.Engineer, new Vector3(-3.9f, 0f, 0f), tuning);
+            var pilot = BuildZone(logic.transform, Role.Pilot, new Vector3(3.6f, 0f, 0f), tuning);
+
+            var spawnRoot = new GameObject("SpawnPoints").transform;
+            spawnRoot.SetParent(logic.transform);
+            var spawnPositions = new[]
+            {
+                new Vector3(-1.2f, 0f, -0.6f), new Vector3(1.2f, 0f, -0.6f),
+                new Vector3(-1.2f, 0f, -1.9f), new Vector3(1.2f, 0f, -1.9f),
+            };
+            var spawns = new Transform[spawnPositions.Length];
+            for (var i = 0; i < spawns.Length; i++)
+            {
+                var spawn = Child($"Spawn_{i + 1:00}", spawnRoot, spawnPositions[i]);
+                spawn.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                spawns[i] = spawn.transform;
+            }
+
+            AssignArray(room, "_zones", new Object[] { engineer, pilot });
+            AssignArray(room, "_spawnPoints", spawns.Cast<Object>().ToArray());
+            AssignArray(room, "_interactables", new Object[] { interactable });
+            Save(scene, CrewRoomScenePath);
+        }
+
+        private static RoleZone BuildZone(Transform parent, Role role, Vector3 center, HubTuning tuning)
+        {
+            var label = role == Role.Pilot ? "Pilot" : "Engineer";
+            var zoneObject = Child($"Zone_{label}", parent, center);
+            var zone = zoneObject.AddComponent<RoleZone>();
+            var anchor = Child($"Anchor_Zone_{label}", zoneObject.transform, center);
+
+            var size = tuning.ZoneSize;
+            var visual = Child("Visual", zoneObject.transform, center);
+            var floor = Primitive(PrimitiveType.Cube, "SM_ZoneFloor", visual.transform, center + new Vector3(0f, 0.01f, 0f),
+                new Vector3(size, 0.02f, size), Mat("M_Zone"), collider: false);
+            const float edge = 0.1f;
+            var half = size * 0.5f;
+            var frame = new[]
+            {
+                Primitive(PrimitiveType.Cube, "SM_ZoneEdge_N", visual.transform, center + new Vector3(0f, 0.03f, half), new Vector3(size + edge, 0.04f, edge), Mat("M_Zone"), collider: false),
+                Primitive(PrimitiveType.Cube, "SM_ZoneEdge_S", visual.transform, center + new Vector3(0f, 0.03f, -half), new Vector3(size + edge, 0.04f, edge), Mat("M_Zone"), collider: false),
+                Primitive(PrimitiveType.Cube, "SM_ZoneEdge_W", visual.transform, center + new Vector3(-half, 0.03f, 0f), new Vector3(edge, 0.04f, size + edge), Mat("M_Zone"), collider: false),
+                Primitive(PrimitiveType.Cube, "SM_ZoneEdge_E", visual.transform, center + new Vector3(half, 0.03f, 0f), new Vector3(edge, 0.04f, size + edge), Mat("M_Zone"), collider: false),
+            }.Select(go => (Object)go.GetComponent<Renderer>()).ToArray();
+            var text = Label("Label", visual.transform, center + new Vector3(0f, 1.9f, half), 0.11f);
+
+            Assign(zone, "_role", (int)role);
+            Assign(zone, "_tuning", tuning);
+            Assign(zone, "_floor", floor.GetComponent<Renderer>());
+            AssignArray(zone, "_frame", frame);
+            Assign(zone, "_label", text);
+            Assign(zone, "_anchor", anchor.transform);
+            return zone;
+        }
+
+        private static void BuildMissionScene()
+        {
+            var scene = NewScene();
+            var cam = Camera(new Vector3(0f, 8f, -8f), Quaternion.Euler(45f, 0f, 0f));
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.35f, 0.5f, 0.65f);
+            Sun();
+            var root = new GameObject("MissionStub");
+            Primitive(PrimitiveType.Cube, "SM_Ground", root.transform, new Vector3(0f, -0.1f, 0f), new Vector3(14f, 0.2f, 8f), Mat("M_Floor"));
+            var cockpit = Primitive(PrimitiveType.Cube, "SM_CockpitMarker", root.transform, new Vector3(3.5f, 1f, 0f), new Vector3(1.6f, 2f, 1.6f), Mat("M_Zone"));
+            var engineering = Primitive(PrimitiveType.Cube, "SM_EngineeringMarker", root.transform, new Vector3(-3.5f, 1f, 0f), new Vector3(1.6f, 2f, 1.6f), Mat("M_Zone"));
+            var cockpitLabel = Label("CockpitLabel", root.transform, new Vector3(3.5f, 2.9f, 0f), 0.14f);
+            var engineeringLabel = Label("EngineeringLabel", root.transform, new Vector3(-3.5f, 2.9f, 0f), 0.14f);
+            var view = root.AddComponent<MissionStubView>();
+            Assign(view, "_cockpitMarker", cockpit.GetComponent<Renderer>());
+            Assign(view, "_engineeringMarker", engineering.GetComponent<Renderer>());
+            Assign(view, "_cockpitLabel", cockpitLabel);
+            Assign(view, "_engineeringLabel", engineeringLabel);
+            Save(scene, MissionScenePath);
+        }
+
+        private static void ConfigureBuildSettings()
+        {
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(BootScenePath, true),
+                new EditorBuildSettingsScene(CrewRoomScenePath, true),
+                new EditorBuildSettingsScene(MissionScenePath, true),
+            };
+        }
+
+        // ---------- helpers ----------
+
+        private static Scene NewScene() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        private static void Save(Scene scene, string path)
+        {
+            EnsureFolder(SceneDir);
+            EditorSceneManager.SaveScene(scene, path);
+        }
+
+        private static Camera Camera(Vector3 position, Quaternion rotation)
+        {
+            var go = new GameObject("Main Camera") { tag = "MainCamera" };
+            go.transform.SetPositionAndRotation(position, rotation);
+            var cam = go.AddComponent<Camera>();
+            cam.fieldOfView = 45f;
+            go.AddComponent<AudioListener>();
+            return cam;
+        }
+
+        private static void Sun()
+        {
+            var go = new GameObject("Sun");
+            go.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = new Color(1f, 0.92f, 0.78f);
+            light.intensity = 1.2f;
+            light.shadows = LightShadows.Soft;
+        }
+
+        private static GameObject Child(string name, Transform parent, Vector3 worldPosition)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPosition;
+            go.layer = parent.gameObject.layer;
+            return go;
+        }
+
+        private static GameObject Primitive(PrimitiveType type, string name, Transform parent, Vector3 worldPosition, Vector3 scale, Material material, bool collider = true)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPosition;
+            go.transform.localScale = scale;
+            go.layer = parent.gameObject.layer;
+            go.GetComponent<Renderer>().sharedMaterial = material;
+            if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+            return go;
+        }
+
+        private static TextMesh Label(string name, Transform parent, Vector3 worldPosition, float characterSize)
+        {
+            var go = Child(name, parent, worldPosition);
+            go.AddComponent<Billboard>();
+            var text = go.AddComponent<TextMesh>();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = font;
+            text.fontSize = 48;
+            text.characterSize = characterSize;
+            text.anchor = TextAnchor.LowerCenter;
+            text.alignment = TextAlignment.Center;
+            text.fontStyle = FontStyle.Bold;
+            text.text = name;
+            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            return text;
+        }
+
+        private static void SetRendererColor(Renderer renderer, Color color)
+        {
+            // Edit-time tint stored on the renderer via a dedicated material instance would be a binary-free asset;
+            // a property block is not serialized, so use a separate material for the dark bar background.
+            var path = $"{MaterialDir}/M_UiBarBack.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Mat("M_UiBar"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", color);
+            renderer.sharedMaterial = material;
+        }
+
+        private static GameObject SavePrefab(GameObject root, string path)
+        {
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static void Assign(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            var property = so.FindProperty(field) ?? throw new System.ArgumentException($"{target.GetType().Name} has no field {field}");
+            property.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Assign(Object target, string field, string value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).stringValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Assign(Object target, string field, int enumValue)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).enumValueIndex = enumValue;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AssignArray(Object target, string field, Object[] values)
+        {
+            var so = new SerializedObject(target);
+            var property = so.FindProperty(field);
+            property.arraySize = values.Length;
+            for (var i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            var parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+    }
+}

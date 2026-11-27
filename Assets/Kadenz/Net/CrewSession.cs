@@ -1,0 +1,205 @@
+using System.Collections.Generic;
+using Kadenz.Core;
+using Kadenz.Hub;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Kadenz.Net
+{
+    /// <summary>
+    /// Host-authoritative crew room state, spawned once by the host and kept across scene loads.
+    /// The host runs the Core rules (<see cref="RoleSlots"/>, <see cref="HubFlow"/>) and the bump
+    /// referee; clients only read the replicated values.
+    /// </summary>
+    public sealed class CrewSession : NetworkBehaviour
+    {
+        public const ulong NoPlayer = ulong.MaxValue;
+
+        [SerializeField] private HubTuning _tuning;
+
+        private readonly NetworkVariable<FlowState> _state = new NetworkVariable<FlowState>(FlowState.Idle);
+        private readonly NetworkVariable<float> _countdown = new NetworkVariable<float>(-1f);
+        private readonly NetworkVariable<float> _missionRemaining = new NetworkVariable<float>();
+        private readonly NetworkVariable<ulong> _engineer = new NetworkVariable<ulong>(NoPlayer);
+        private readonly NetworkVariable<ulong> _pilot = new NetworkVariable<ulong>(NoPlayer);
+        private readonly NetworkVariable<ulong> _launchedEngineer = new NetworkVariable<ulong>(NoPlayer);
+        private readonly NetworkVariable<ulong> _launchedPilot = new NetworkVariable<ulong>(NoPlayer);
+        private readonly NetworkVariable<bool> _crewRoomReady = new NetworkVariable<bool>(false);
+
+        // Host only.
+        private readonly List<CrewPlayer> _players = new List<CrewPlayer>();
+        private readonly List<PlayerPosition> _positions = new List<PlayerPosition>();
+        private readonly ZoneArea[] _zoneAreas = new ZoneArea[Roles.Count];
+        private RoleSlots _slots;
+        private HubFlow _flow;
+        private ZoneTracker _zoneTracker;
+        private BumpReferee _referee;
+        private string _pendingScene;
+
+        public static CrewSession Current { get; private set; }
+
+        public FlowState State => _state.Value;
+
+        /// <summary>Seconds left in the launch countdown, negative when none runs.</summary>
+        public float Countdown => _countdown.Value;
+
+        public float MissionRemaining => _missionRemaining.Value;
+
+        /// <summary>True while players are in the crew room and can move (not launching or in the mission).</summary>
+        public bool PlayersActive =>
+            _crewRoomReady.Value && (_state.Value == FlowState.Idle || _state.Value == FlowState.Counting);
+
+        public ulong OccupantOf(Role role) => role == Role.Pilot ? _pilot.Value : _engineer.Value;
+        public ulong LaunchedPilot => _launchedPilot.Value;
+        public ulong LaunchedEngineer => _launchedEngineer.Value;
+
+        public ulong LocalPlayerId => NetworkManager != null ? NetworkManager.LocalClientId : NoPlayer;
+
+        // Exposed for tests.
+        internal RoleSlots Slots => _slots;
+        internal HubFlow Flow => _flow;
+
+        public override void OnNetworkSpawn()
+        {
+            Current = this;
+            if (!IsServer) return;
+
+            _slots = new RoleSlots();
+            _flow = new HubFlow(_slots, _tuning.ToFlowConfig());
+            _zoneTracker = new ZoneTracker(_slots);
+            _referee = new BumpReferee(_tuning.ToBumpConfig());
+            _flow.StateChanged += OnFlowStateChanged;
+            NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
+
+            foreach (var player in CrewPlayer.All) RegisterPlayer(player);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (Current == this) Current = null;
+            if (!IsServer) return;
+            _flow.StateChanged -= OnFlowStateChanged;
+            if (NetworkManager != null && NetworkManager.SceneManager != null)
+                NetworkManager.SceneManager.OnLoadEventCompleted -= OnLoadEventCompleted;
+        }
+
+        // ---------- players ----------
+
+        internal void RegisterPlayer(CrewPlayer player)
+        {
+            if (!IsServer || _players.Contains(player)) return;
+            player.SetSlot(LowestFreeSlot());
+            _players.Add(player);
+            if (_crewRoomReady.Value) Place(player);
+        }
+
+        internal void UnregisterPlayer(CrewPlayer player)
+        {
+            if (!IsServer || !_players.Remove(player)) return;
+            _flow.OnPlayerRemoved(player.PlayerId);
+            PublishState();
+        }
+
+        private int LowestFreeSlot()
+        {
+            for (var slot = 0; ; slot++)
+            {
+                var taken = false;
+                foreach (var p in _players) taken |= p.Slot == slot;
+                if (!taken) return slot;
+            }
+        }
+
+        private void Place(CrewPlayer player)
+        {
+            var room = CrewRoom.Active;
+            if (room == null) return;
+            var spawn = room.SpawnPoint(player.Slot);
+            player.SendTeleport(spawn.position, spawn.eulerAngles.y);
+        }
+
+        internal void HandleInteract(CrewPlayer player, string interactionId)
+        {
+            var room = CrewRoom.Active;
+            if (!PlayersActive || room == null || !room.TryGetInteractable(interactionId, out var target)) return;
+            if (target.IsInRange(player.transform.position, _tuning.InteractRange)) target.HandleInteractOnHost(player.PlayerId);
+        }
+
+        internal void RequestReturn(CrewPlayer player)
+        {
+            if (_flow.IsLaunchedCrew(player.PlayerId)) _flow.RequestReturn();
+        }
+
+        // ---------- host loop ----------
+
+        private void Update()
+        {
+            if (!IsServer || !IsSpawned) return;
+
+            var room = CrewRoom.Active;
+            if (PlayersActive && room != null)
+            {
+                _positions.Clear();
+                foreach (var player in _players) _positions.Add(new PlayerPosition(player.PlayerId, player.FloorPosition));
+                foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
+                _zoneTracker.Update(_zoneAreas, _positions);
+                _referee.Update(_players, Time.timeAsDouble);
+            }
+
+            _flow.Tick(Time.deltaTime);
+            TryLoadPendingScene();
+            PublishState();
+        }
+
+        private void PublishState()
+        {
+            _state.Value = _flow.State;
+            _countdown.Value = _flow.State == FlowState.Counting ? _flow.CountdownRemaining : -1f;
+            _missionRemaining.Value = _flow.MissionRemaining;
+            _engineer.Value = _slots.OccupantOf(Role.Engineer) ?? NoPlayer;
+            _pilot.Value = _slots.OccupantOf(Role.Pilot) ?? NoPlayer;
+            var launched = _flow.State != FlowState.Idle && _flow.State != FlowState.Counting;
+            _launchedEngineer.Value = launched ? _flow.LaunchedEngineer : NoPlayer;
+            _launchedPilot.Value = launched ? _flow.LaunchedPilot : NoPlayer;
+        }
+
+        private void OnFlowStateChanged(FlowState state)
+        {
+            if (state == FlowState.Launching) RequestScene(SceneNames.Mission);
+            else if (state == FlowState.Returning) RequestScene(SceneNames.CrewRoom);
+        }
+
+        private void RequestScene(string sceneName)
+        {
+            _crewRoomReady.Value = false;
+            _pendingScene = sceneName;
+            TryLoadPendingScene();
+        }
+
+        // A scene event already in progress refuses a new load, so keep retrying each frame.
+        private void TryLoadPendingScene()
+        {
+            if (_pendingScene == null) return;
+            var status = NetworkManager.SceneManager.LoadScene(_pendingScene, LoadSceneMode.Single);
+            if (status == SceneEventProgressStatus.Started) _pendingScene = null;
+        }
+
+        private void OnLoadEventCompleted(string sceneName, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
+        {
+            if (sceneName == SceneNames.CrewRoom)
+            {
+                _zoneTracker.Reset();
+                _referee.Reset();
+                _flow.OnHubLoaded();
+                foreach (var player in _players) Place(player);
+                _crewRoomReady.Value = true;
+            }
+            else if (sceneName == SceneNames.Mission)
+            {
+                _flow.OnMissionLoaded();
+            }
+            PublishState();
+        }
+    }
+}

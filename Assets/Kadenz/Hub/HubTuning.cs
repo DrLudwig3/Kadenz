@@ -36,6 +36,13 @@ namespace Kadenz.Hub
         [Tooltip("Edge length of a square role zone (m).")]
         [Min(0.5f)] public float ZoneSize = 2f;
 
+        [Header("Session")]
+        [Range(2, 4)] public int MaxPlayers = 4;
+        [Tooltip("Slack (s) the host allows on dash cooldown checks to absorb network jitter.")]
+        [Min(0f)] public float DashValidationTolerance = 0.15f;
+        [Tooltip("How close (m) a player must be to an interaction anchor.")]
+        [Min(0f)] public float InteractRange = 1.6f;
+
         public DashConfig ToDashConfig() => new DashConfig(DashDuration, DashCooldown);
 
         public BumpConfig ToBumpConfig() => new BumpConfig(BumpImpulse, StaggerDuration, BumpRadius);

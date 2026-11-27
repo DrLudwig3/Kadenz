@@ -71,6 +71,36 @@ namespace Kadenz.Tests.EditMode
         }
 
         [Test]
+        public void SweptDash_HitsTargetItPassedBetweenChecks()
+        {
+            // At a low frame rate the dasher jumps from x=0 to x=2 in one step, past a target at x=1.
+            var hit = BumpResolver.TryResolveSwept(
+                new Vec2(0f, 0f), new Vec2(2f, 0f), new Vec2(1f, 0f), new Vec2(1f, 0.3f), false, Config, out var result);
+
+            Assert.That(hit, Is.True);
+            Assert.That(result.Direction.X, Is.GreaterThan(0.5f));
+            Assert.That(result.Direction.Z, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void SweptDash_MissesTargetFarFromPath()
+        {
+            var hit = BumpResolver.TryResolveSwept(
+                new Vec2(0f, 0f), new Vec2(2f, 0f), new Vec2(1f, 0f), new Vec2(1f, 1.2f), false, Config, out _);
+
+            Assert.That(hit, Is.False);
+        }
+
+        [Test]
+        public void SweptDash_IgnoresTargetBehindStart()
+        {
+            var hit = BumpResolver.TryResolveSwept(
+                new Vec2(0f, 0f), new Vec2(2f, 0f), new Vec2(1f, 0f), new Vec2(-0.3f, 0f), false, Config, out _);
+
+            Assert.That(hit, Is.False);
+        }
+
+        [Test]
         public void Knockback_DecaysToZeroOverStagger()
         {
             var knockback = new Knockback(new Vec2(9f, 0f), 0.5f);
