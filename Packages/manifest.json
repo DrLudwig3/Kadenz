@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.jonasfoerster.cheatconsole": "https://github.com/DrLudwig3/unity-plugins.git?path=/cheat-console#cheat-console-0.2.0",
     "com.unity.ai.navigation": "2.0.14",
     "com.unity.collab-proxy": "2.13.6",
     "com.unity.ide.rider": "3.0.38",

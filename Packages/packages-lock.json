@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.jonasfoerster.cheatconsole": {
+      "version": "https://github.com/DrLudwig3/unity-plugins.git?path=/cheat-console#cheat-console-0.2.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "707b33349af525245dea745a3a77fdea18ed6137"
+    },
     "com.unity.ai.navigation": {
       "version": "2.0.14",
       "depth": 0,

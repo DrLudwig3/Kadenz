@@ -171,6 +171,47 @@ namespace Kadenz.Net
             if (_flow.IsLaunchedCrew(player.PlayerId)) _flow.RequestReturn();
         }
 
+        // ---------- playtest cheats (host only, see CrewCheats) ----------
+
+        /// <summary>Puts the two lowest-slot players into the engineer and pilot zones; the normal countdown follows.</summary>
+        internal void CheatOccupyBothZones()
+        {
+            var room = CrewRoom.Active;
+            if (!IsServer || !PlayersActive || room == null || _players.Count < 2)
+            {
+                Debug.Log("[Cheat] Launch needs the crew room and at least two players.");
+                return;
+            }
+            var crew = new List<CrewPlayer>(_players);
+            crew.Sort((a, b) => a.Slot.CompareTo(b.Slot));
+            crew[0].SendTeleport(room.ZoneFor(Role.Engineer).Anchor.position, 0f);
+            crew[1].SendTeleport(room.ZoneFor(Role.Pilot).Anchor.position, 0f);
+        }
+
+        internal void CheatReturn()
+        {
+            if (IsServer) _flow.RequestReturn();
+        }
+
+        internal void CheatResetPlayers()
+        {
+            if (!IsServer || !PlayersActive) return;
+            foreach (var player in _players) Place(player);
+        }
+
+        internal void CheatResetProps()
+        {
+            var room = CrewRoom.Active;
+            if (!IsServer || room == null) return;
+            _lostProps.Clear();
+            _lostProps.AddRange(room.Props);
+            foreach (var prop in _lostProps)
+            {
+                if (prop.ReturnsHome) prop.ResetToHome();
+                else _cans.Remove(prop.GetComponent<NetworkObject>());
+            }
+        }
+
         // ---------- host loop ----------
 
         private void Update()

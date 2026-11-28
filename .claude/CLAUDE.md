@@ -19,7 +19,7 @@ Read `docs/GAME_BRIEF.md` for the full picture. **Current focus: Slice 0 — net
 | Language | C#, namespaces `Kadenz.*`. |
 | Platform | PC first. |
 
-Allowed packages for slice 0: URP, Input System, Netcode for GameObjects, Unity Transport, Test Framework, ProBuilder, Multiplayer Play Mode (optional), Unity Pipeline (`com.unity.pipeline`, the editor bridge driven by the `unity` CLI). Anything else: ask first.
+Allowed packages for slice 0: URP, Input System, Netcode for GameObjects, Unity Transport, Test Framework, ProBuilder, Multiplayer Play Mode (optional), Unity Pipeline (`com.unity.pipeline`, the editor bridge driven by the `unity` CLI), Cheat Console (`com.jonasfoerster.cheatconsole`, the owner's own package, git URL pinned to a tag). Anything else: ask first.
 
 ## 3. Repository layout
 

@@ -12,7 +12,7 @@
 
 | WP | State | Notes |
 |---|---|---|
-| WP0 Project skeleton | done | Unity 6000.5.10f1, URP template. Packages: NGO 2.14.0, Transport 6.5.0, Input System 1.20.0, Test Framework 1.7.0, ProBuilder 6.1.4, Multiplayer Play Mode 2.0.2, Pipeline 1.0.1 (editor bridge). asmdefs, `KadenzControls.inputactions`, `HubTuning.asset`, smoke EditMode test. |
+| WP0 Project skeleton | done | Unity 6000.5.10f1, URP template. Packages: NGO 2.14.0, Transport 6.5.0, Input System 1.20.0, Test Framework 1.7.0, ProBuilder 6.1.4, Multiplayer Play Mode 2.0.2, Pipeline 1.0.1 (editor bridge), Cheat Console 0.2.0 (owner's package, added later). asmdefs, `KadenzControls.inputactions`, `HubTuning.asset`, smoke EditMode test. |
 | WP1 Core | done | `RoleSlots`, `HubFlow`, `DashState`, `BumpResolver` (swept), `Knockback`, `ZoneArea`, `ZoneTracker`, `Vec2`, all EditMode-tested. |
 | WP2 NGO bootstrap | done | `Boot` scene + `Bootstrapper` → persistent `PF_NetworkManager` (`ConnectionController`, IMGUI `ConnectionUI`, `CrewHud`). Host spawns `PF_CrewSession`, loads `Hub_CrewRoom`. Editor host + dev build client see each other walk. |
 | WP3 Player controller | done (checkpoint 1 deferred) | `PlayerMotor` (CharacterController, accel, dash, knockback), `PlayerInputReader`, fixed 55° camera, dash-ready dot over the head (was a cooldown bar until feedback round 1). |
@@ -49,6 +49,10 @@ Self-tested: dashes into all walls/corners and over a stool no longer leave the 
 Red vending machine on the east wall (north of the lift). Interact (E / X) in front of it drops a can out of the slot. Endless supply with a 0.6 s cooldown and at most 12 live cans (the oldest is despawned). Cans are host-simulated loose props like the stools (`DashableProp` + NGO `NetworkRigidbody`), spawned at runtime (`PF_Can`, `CanSupply` in `CrewSession`). They sit on a new `SmallProp` layer that ignores `Player`. Cans that fall off the balcony are despawned (stools reset instead). Rules: `Core/Dispenser` (EditMode `DispenserTests`). Pick up / drink / throw are not built yet; the `Can` component is where they go.
 
 Self-tested: host and client each get a can (the can pose is identical on host and client); a dash kicks a can; the cap holds on all instances (PlayMode `VendingMachine_DispensesCan_SeenByClients_AndCapped`); a can kicked off the balcony is removed.
+
+## Cheat Console (2026-11-28)
+
+The owner's package `com.jonasfoerster.cheatconsole` is installed via git URL pinned to `cheat-console-0.2.0` (from `github.com/DrLudwig3/unity-plugins`; Unity needs access to that repo). `Kadenz.Net/CrewCheats` adds four host-only cheats: Launch (P1 + P2), Return to room, Reset players, Reset props. As the owner asked, only cheats used regularly; no balcony push, no zero cooldown, no can spam. Tested with Editor host + dev client: launch → mission → return, props reset (cans cleared, stool back home), players reset.
 
 ## How Claude drives the Editor
 
