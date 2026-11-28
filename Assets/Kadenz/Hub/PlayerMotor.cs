@@ -10,7 +10,7 @@ namespace Kadenz.Hub
     [RequireComponent(typeof(CharacterController))]
     public sealed class PlayerMotor : MonoBehaviour
     {
-        // Small constant downward motion keeps the controller grounded on the flat floor.
+        // Small constant downward motion keeps the controller grounded on the floor.
         private const float GroundStickSpeed = 2f;
 
         [SerializeField] private HubTuning _tuning;
@@ -22,6 +22,7 @@ namespace Kadenz.Hub
         private Knockback _knockback;
         private float _knockbackElapsed;
         private bool _hasKnockback;
+        private float _verticalSpeed;
 
         public HubTuning Tuning => _tuning;
         public bool IsDashing => _dashTimeLeft > 0f;
@@ -58,6 +59,11 @@ namespace Kadenz.Hub
                 _dashTimeLeft -= deltaTime;
                 _walkVelocity = _dashDirection * _tuning.MoveSpeed;
             }
+            else if (!_controller.isGrounded && _controller.enabled)
+            {
+                // No air control: walking off an edge keeps the momentum you had.
+                horizontal = _walkVelocity;
+            }
             else
             {
                 var desired = Vector3.ClampMagnitude(new Vector3(moveInput.x, 0f, moveInput.y), 1f) * _tuning.MoveSpeed;
@@ -66,7 +72,11 @@ namespace Kadenz.Hub
             }
 
             horizontal += extraVelocity;
-            if (_controller.enabled) _controller.Move((horizontal + Vector3.down * GroundStickSpeed) * deltaTime);
+            if (_controller.enabled)
+            {
+                _verticalSpeed = _controller.isGrounded ? -GroundStickSpeed : _verticalSpeed - _tuning.Gravity * deltaTime;
+                _controller.Move((horizontal + Vector3.up * _verticalSpeed) * deltaTime);
+            }
 
             var facing = IsDashing ? _dashDirection : _walkVelocity;
             if (!_hasKnockback && facing.sqrMagnitude > 0.01f)
@@ -105,6 +115,7 @@ namespace Kadenz.Hub
             transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yawDegrees, 0f));
             _controller.enabled = wasEnabled;
             _walkVelocity = Vector3.zero;
+            _verticalSpeed = 0f;
             _hasKnockback = false;
             CancelDash();
         }

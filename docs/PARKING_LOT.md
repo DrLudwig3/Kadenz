@@ -26,5 +26,9 @@
 | Crash detection time | A crashed client is detected after Unity Transport's ~30 s timeout. Could lower `DisconnectTimeoutMS` / heartbeat, at the risk of drops on hitches | Online hardening |
 | Client-side feel of bumps | Host decides bumps from its (slightly delayed) view of client positions; on high latency hits may look off on the client. Options: lag compensation, client prediction of knockback | First online (non-LAN) playtest |
 | Pilot zone next to the lift | Bumping the pilot towards the lift cannot eject them (the lift blocks knockback). Fine as cover, or move the zone off the lift | Layout pass / checkpoint feedback |
+| Fall-out sequence in other scenes | `FallSequence` (Core) + `CrewPlayer` fall RPC + `CrewRoom.HasFallenOut`/`RespawnPosition`. The engineering scene needs its own respawn anchor and fall check (same pattern) | Engineering scene |
+| Dash-ready dot for other players | Only the local player sees their own dot. Showing everyone's readiness needs it replicated | Playtest feedback |
+| Stool kicks on clients | The host decides hits from its view of client positions, so a client briefly stops at a stool before it flies (one round trip). Options: let dashing players pass through props, or client-side prediction | First online (non-LAN) playtest |
+| More kickable props | Only stools are physics props. Crates/teacups could reuse `DashableProp` (network object + rigidbody under `Props`) | Layout pass / WP9 teacup |
 | Real HUD/UI | IMGUI placeholders for host/join, HUD, mission stub; legacy TextMesh labels. Replace with UI Toolkit/uGUI + proper fonts | Menus / lobby UI |
 

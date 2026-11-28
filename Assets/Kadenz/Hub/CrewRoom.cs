@@ -14,11 +14,39 @@ namespace Kadenz.Hub
         [SerializeField] private RoleZone[] _zones;
         [SerializeField] private Transform[] _spawnPoints;
         [SerializeField] private Interactable[] _interactables;
+        [SerializeField] private DashableProp[] _props;
+        [Tooltip("Where players who fell out come back (the elevator).")]
+        [SerializeField] private Transform _respawnPoint;
+        [Tooltip("Half size (m) of the area around this object players can be in; far outside counts as fallen out.")]
+        [SerializeField] private Vector2 _playHalfExtents = new Vector2(8f, 8f);
 
         public static CrewRoom Active { get; private set; }
 
         public IReadOnlyList<RoleZone> Zones => _zones;
         public int SpawnPointCount => _spawnPoints.Length;
+        public IReadOnlyList<DashableProp> Props => _props;
+
+        /// <summary>
+        /// True when <paramref name="position"/> has fallen out: more than <paramref name="fallDepth"/> below the
+        /// floor (e.g. off the balcony) or far outside the room.
+        /// </summary>
+        public bool HasFallenOut(Vector3 position, float fallDepth)
+        {
+            var local = position - transform.position;
+            return local.y < -fallDepth
+                || Mathf.Abs(local.x) > _playHalfExtents.x
+                || Mathf.Abs(local.z) > _playHalfExtents.y;
+        }
+
+        /// <summary>Respawn spot at the elevator; slots get a small offset so simultaneous fallers do not overlap.</summary>
+        public Vector3 RespawnPosition(int slot)
+        {
+            var angle = Mathf.Abs(slot) * 90f;
+            var offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * (slot == 0 ? 0f : 0.35f);
+            return _respawnPoint.position + offset;
+        }
+
+        public float RespawnYaw => _respawnPoint.eulerAngles.y;
 
         public Transform SpawnPoint(int slot) => _spawnPoints[Mathf.Abs(slot) % _spawnPoints.Length];
 

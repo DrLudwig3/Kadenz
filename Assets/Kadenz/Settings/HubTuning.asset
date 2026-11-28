@@ -13,15 +13,20 @@ MonoBehaviour:
   m_Name: HubTuning
   m_EditorClassIdentifier: Kadenz.Hub::Kadenz.Hub.HubTuning
   MoveSpeed: 4.5
-  Acceleration: 40
+  Acceleration: 80
   TurnSpeedDegrees: 900
   DashSpeedMultiplier: 3
   DashDuration: 0.2
-  DashCooldown: 1.5
+  DashCooldown: 0.9
   BumpImpulse: 9
   StaggerDuration: 0.5
   BumpRadius: 0.85
   SoftPushStrength: 6
+  PropHitRadius: 0.75
+  PropDashSpeed: 6.5
+  PropDashLift: 2.5
+  PropDashSpin: 9
+  PropWalkPush: 14
   PlayerRadius: 0.35
   PlayerHeight: 1.3
   CountdownSeconds: 2

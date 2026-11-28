@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Kadenz.Net
 {
-    /// <summary>On-screen countdown, zone summary and dash cooldown (IMGUI placeholder).</summary>
+    /// <summary>On-screen countdown and zone summary (IMGUI placeholder). Dash readiness is the dot over the player.</summary>
     public sealed class CrewHud : MonoBehaviour
     {
         [SerializeField] private NetworkManager _networkManager;
@@ -33,6 +33,7 @@ namespace Kadenz.Net
             var session = CrewSession.For(_networkManager);
             if (session == null || !_networkManager.IsListening) return;
             EnsureStyles();
+            DrawFade();
 
             if (session.State == FlowState.Counting)
             {
@@ -47,13 +48,18 @@ namespace Kadenz.Net
             var local = LocalPlayer();
             var summary = $"Engineer: {NameOf(session.OccupantOf(Role.Engineer))}    Pilot: {NameOf(session.OccupantOf(Role.Pilot))}";
             if (local != null) summary = $"You are {local.DisplayName}    " + summary;
-            GUI.Label(new Rect(0, Screen.height - 70, Screen.width, 30), summary, _small);
+            GUI.Label(new Rect(0, Screen.height - 40, Screen.width, 30), summary, _small);
+        }
 
-            if (local == null) return;
-            var readiness = local.DashReadiness;
-            var bar = new Rect(Screen.width * 0.5f - 100, Screen.height - 36, 200, 16);
-            GUI.Box(bar, GUIContent.none);
-            GUI.Box(new Rect(bar.x, bar.y, bar.width * readiness, bar.height), readiness >= 1f ? "DASH" : GUIContent.none.text);
+        /// <summary>Black overlay while the local player falls out and respawns.</summary>
+        private void DrawFade()
+        {
+            var local = LocalPlayer();
+            if (local == null || local.FadeAlpha <= 0f) return;
+            var previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, local.FadeAlpha);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previous;
         }
 
         private CrewPlayer LocalPlayer() =>

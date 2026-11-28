@@ -30,13 +30,24 @@ namespace Kadenz.Net
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> _staggered =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // Floor direction of the current knockback, so every instance leans the body the same way.
+        private readonly NetworkVariable<Vector2> _knockbackDirection =
+            new NetworkVariable<Vector2>(Vector2.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        // True while this player plays the fall-out sequence; every instance shrinks the body from it.
+        private readonly NetworkVariable<bool> _falling =
+            new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        private readonly HashSet<int> _hostPropHitsThisDash = new HashSet<int>();
         private readonly HashSet<ulong> _hostHitsThisDash = new HashSet<ulong>();
         private DashState _ownerDash;
         private DashState _hostDash;
         private Vec2 _hostDashDirection;
         private double _hostStaggerUntil = double.NegativeInfinity;
         private NetworkManager _registeredWith;
+        private FallSequence _fall;
+        private Vector3 _respawnPosition;
+        private float _respawnYaw;
 
         /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
         public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
@@ -54,6 +65,14 @@ namespace Kadenz.Net
 
         /// <summary>Local dash readiness 0..1 (owner only).</summary>
         public float DashReadiness => _ownerDash?.Readiness(Time.timeAsDouble) ?? 1f;
+
+        /// <summary>The body this player moves with; the host places it via teleport RPCs.</summary>
+        public Vector3 Position => transform.position;
+
+        public bool IsFalling => _falling.Value;
+
+        /// <summary>Black screen overlay 0..1 while the local player falls out (owner only).</summary>
+        public float FadeAlpha { get; private set; }
 
         private HubTuning Tuning => _motor.Tuning;
 
@@ -78,7 +97,9 @@ namespace Kadenz.Net
 
             _ownerDash = new DashState(Tuning.ToDashConfig());
             _hostDash = new DashState(Tuning.ToDashConfig());
+            _fall = new FallSequence(Tuning.ToFallConfig());
             _slot.OnValueChanged += OnSlotChanged;
+            _falling.OnValueChanged += OnFallingChanged;
             RefreshIdentity();
 
             _controller.enabled = IsOwner;
@@ -95,11 +116,20 @@ namespace Kadenz.Net
                 if (list.Count == 0) s_byManager.Remove(_registeredWith);
             }
             _slot.OnValueChanged -= OnSlotChanged;
+            _falling.OnValueChanged -= OnFallingChanged;
             _input.SetActive(false);
             if (IsServer && Session != null) Session.UnregisterPlayer(this);
         }
 
         private void OnSlotChanged(int previous, int current) => RefreshIdentity();
+
+        // Other instances play the same shrink/pop from the replicated flag; the owner started it already.
+        private void OnFallingChanged(bool previous, bool current)
+        {
+            if (IsOwner) return;
+            if (current) _fall.Start();
+            else _fall.Stop();
+        }
 
         private void RefreshIdentity()
         {
@@ -116,9 +146,12 @@ namespace Kadenz.Net
             _visuals.SetHidden(!active);
 
             if (IsOwner) UpdateOwner(session, active);
+            else if (_fall.IsActive) _visuals.SetBodyScale(_fall.Tick(Time.deltaTime).BodyScale);
+            else _visuals.SetBodyScale(1f);
 
             _visuals.SetDashing(_dashing.Value && active);
-            _visuals.SetStaggered(_staggered.Value && active);
+            var knockback = _knockbackDirection.Value;
+            _visuals.SetStaggered(_staggered.Value && active, new Vector3(knockback.x, 0f, knockback.y));
         }
 
         private void UpdateOwner(CrewSession session, bool active)
@@ -126,7 +159,13 @@ namespace Kadenz.Net
             if (!active)
             {
                 if (session != null && session.State == FlowState.InMission && _input.InteractPressed) RequestReturnRpc();
-                _visuals.SetCooldown(1f, false);
+                _visuals.SetDashReady(false);
+                return;
+            }
+
+            if (_fall.IsActive)
+            {
+                UpdateFall();
                 return;
             }
 
@@ -143,7 +182,23 @@ namespace Kadenz.Net
 
             if (_dashing.Value != _motor.IsDashing) _dashing.Value = _motor.IsDashing;
             if (_staggered.Value != _motor.IsStaggered) _staggered.Value = _motor.IsStaggered;
-            _visuals.SetCooldown(_ownerDash.Readiness(now), true);
+            _visuals.SetDashReady(_ownerDash.CanDash(now) && !_motor.IsStaggered);
+        }
+
+        /// <summary>Owner: keeps dropping while the body shrinks, then reappears at the respawn point.</summary>
+        private void UpdateFall()
+        {
+            _motor.Tick(Vector2.zero, Vector3.zero, Time.deltaTime);
+            var frame = _fall.Tick(Time.deltaTime);
+            if (frame.TeleportNow)
+            {
+                _motor.Teleport(_respawnPosition, _respawnYaw);
+                _networkTransform.Teleport(_respawnPosition, transform.rotation, transform.localScale);
+            }
+            _visuals.SetBodyScale(frame.BodyScale);
+            _visuals.SetDashReady(false);
+            FadeAlpha = frame.FadeAlpha;
+            if (frame.Finished) _falling.Value = false;
         }
 
         /// <summary>Owner only: starts a dash locally (prediction) and asks the host to validate it.</summary>
@@ -191,6 +246,7 @@ namespace Kadenz.Net
         internal Vec2 HostDashDirection => _hostDashDirection;
         internal bool HostIsStaggered(double now) => now < _hostStaggerUntil || _staggered.Value;
         internal bool HostRegisterHit(ulong targetId) => _hostHitsThisDash.Add(targetId);
+        internal bool HostRegisterPropHit(int propIndex) => _hostPropHitsThisDash.Add(propIndex);
 
         internal void SetSlot(int slot) => _slot.Value = slot;
 
@@ -203,6 +259,9 @@ namespace Kadenz.Net
 
         internal void SendTeleport(Vector3 position, float yawDegrees) => TeleportRpc(position, yawDegrees);
 
+        /// <summary>Host: this player fell out of the level; they play the fall sequence and come back at the respawn point.</summary>
+        internal void SendFallOut(Vector3 respawnPosition, float yawDegrees) => FallOutRpc(respawnPosition, yawDegrees);
+
         [Rpc(SendTo.Server)]
         private void RequestDashRpc(Vector2 direction)
         {
@@ -214,6 +273,7 @@ namespace Kadenz.Net
             }
             _hostDashDirection = new Vec2(direction.x, direction.y);
             _hostHitsThisDash.Clear();
+            _hostPropHitsThisDash.Clear();
         }
 
         [Rpc(SendTo.Server)]
@@ -241,12 +301,32 @@ namespace Kadenz.Net
         private void KnockbackRpc(Vector2 velocity, float duration)
         {
             _ownerDash.Cancel(Time.timeAsDouble);
+            _knockbackDirection.Value = velocity.sqrMagnitude > 0.0001f ? velocity.normalized : Vector2.zero;
             _motor.ApplyKnockback(new Knockback(new Vec2(velocity.x, velocity.y), duration));
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void FallOutRpc(Vector3 respawnPosition, float yawDegrees)
+        {
+            if (_fall.IsActive) return;
+            _respawnPosition = respawnPosition;
+            _respawnYaw = yawDegrees;
+            _motor.CancelDash();
+            _fall.Start();
+            _falling.Value = true;
         }
 
         [Rpc(SendTo.Owner)]
         private void TeleportRpc(Vector3 position, float yawDegrees)
         {
+            // A host placement (e.g. returning from the mission) wins over a running fall.
+            if (_fall.IsActive)
+            {
+                _fall.Stop();
+                _falling.Value = false;
+                FadeAlpha = 0f;
+                _visuals.SetBodyScale(1f);
+            }
             _motor.Teleport(position, yawDegrees);
             _networkTransform.Teleport(position, transform.rotation, transform.localScale);
         }

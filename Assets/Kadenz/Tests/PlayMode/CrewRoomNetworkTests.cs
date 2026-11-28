@@ -218,6 +218,29 @@ namespace Kadenz.Tests.PlayMode
             var area = CrewRoom.Active.ZoneFor(Role.Pilot).Area;
             Assert.That(area.Contains(ServerCopyOf(target).FloorPosition), Is.False);
         }
+
+        [UnityTest]
+        public IEnumerator FallingOffBalcony_RespawnsAtElevator_SeenByOtherClient()
+        {
+            var faller = ClientId(0);
+            var watcher = m_ClientNetworkManagers[1];
+            var room = CrewRoom.Active;
+            var respawn = room.RespawnPosition(ServerCopyOf(faller).Slot);
+
+            // Just past the open edge of the balcony: nothing underneath.
+            ServerCopyOf(faller).SendTeleport(new Vector3(3.5f, 0f, 6.6f), 0f);
+
+            var watcherSawFall = false;
+            yield return WaitForConditionOrTimeOut(() =>
+            {
+                watcherSawFall |= CrewPlayer.FindFor(watcher, faller).IsFalling;
+                var serverCopy = ServerCopyOf(faller);
+                var offset = serverCopy.transform.position - respawn;
+                return watcherSawFall && !serverCopy.IsFalling && offset.magnitude < 0.3f;
+            });
+            AssertOnTimeout($"faller did not come back at the elevator (watcher saw fall: {watcherSawFall}, " +
+                            $"position {ServerCopyOf(faller).transform.position}, elevator {respawn})");
+        }
     }
 #endif
 }

@@ -88,7 +88,7 @@ namespace Kadenz.Net
             _slots = new RoleSlots();
             _flow = new HubFlow(_slots, _tuning.ToFlowConfig());
             _zoneTracker = new ZoneTracker(_slots);
-            _referee = new BumpReferee(_tuning.ToBumpConfig());
+            _referee = new BumpReferee(_tuning);
             _flow.StateChanged += OnFlowStateChanged;
             NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
 
@@ -180,12 +180,33 @@ namespace Kadenz.Net
                 }
                 foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
                 _zoneTracker.Update(_zoneAreas, _positions);
-                _referee.Update(_players, Time.timeAsDouble);
+                _referee.Update(_players, room.Props, Time.timeAsDouble, Time.deltaTime);
+                KeepInsideRoom(room);
             }
 
             _flow.Tick(Time.deltaTime);
             TryLoadPendingScene();
             PublishState();
+        }
+
+        /// <summary>
+        /// Anyone who fell out of the room (off the balcony, or through any gap) plays the fall sequence and
+        /// comes back at the elevator; fallen props go back to where they started.
+        /// </summary>
+        private void KeepInsideRoom(CrewRoom room)
+        {
+            foreach (var player in _players)
+            {
+                if (!IsPlaced(player) || !room.HasFallenOut(player.Position, _tuning.FallDepth)) continue;
+                var respawn = room.RespawnPosition(player.Slot);
+                // Ignored for zones and fall checks until the owner has arrived at the elevator.
+                _pendingPlacements[player.PlayerId] = (respawn, Time.time + PlacementTimeout);
+                player.SendFallOut(respawn, room.RespawnYaw);
+            }
+            foreach (var prop in room.Props)
+            {
+                if (room.HasFallenOut(prop.Position, _tuning.FallDepth * 4f)) prop.ResetToHome();
+            }
         }
 
         private void PublishState()

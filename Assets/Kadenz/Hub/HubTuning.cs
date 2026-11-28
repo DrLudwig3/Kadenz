@@ -9,13 +9,15 @@ namespace Kadenz.Hub
     {
         [Header("Movement")]
         [Min(0f)] public float MoveSpeed = 4.5f;
-        [Min(0f)] public float Acceleration = 40f;
+        [Min(0f)] public float Acceleration = 80f;
         [Min(0f)] public float TurnSpeedDegrees = 900f;
+        [Tooltip("Downward acceleration (m/s²) when there is no floor below.")]
+        [Min(0f)] public float Gravity = 25f;
 
         [Header("Dash")]
         [Min(1f)] public float DashSpeedMultiplier = 3f;
         [Min(0f)] public float DashDuration = 0.2f;
-        [Min(0f)] public float DashCooldown = 1.5f;
+        [Min(0f)] public float DashCooldown = 0.9f;
 
         [Header("Bump")]
         [Tooltip("Knockback speed (m/s) given to a bumped player.")]
@@ -25,6 +27,27 @@ namespace Kadenz.Hub
         [Min(0f)] public float BumpRadius = 0.85f;
         [Tooltip("Push-apart speed per metre of overlap when walking into someone.")]
         [Min(0f)] public float SoftPushStrength = 6f;
+
+        [Header("Props (stools)")]
+        [Tooltip("Centre distance between a dashing player and a prop at which the prop is hit.")]
+        [Min(0f)] public float PropHitRadius = 0.75f;
+        [Tooltip("Horizontal speed (m/s) a prop gets when dashed into.")]
+        [Min(0f)] public float PropDashSpeed = 6.5f;
+        [Tooltip("Upward speed (m/s) a prop gets when dashed into.")]
+        [Min(0f)] public float PropDashLift = 2.5f;
+        [Tooltip("Spin (rad/s) a prop gets when dashed into.")]
+        [Min(0f)] public float PropDashSpin = 9f;
+        [Tooltip("Acceleration (m/s²) on a prop while someone walks into it.")]
+        [Min(0f)] public float PropWalkPush = 14f;
+
+        [Header("Falling out (respawn at the elevator)")]
+        [Tooltip("Height (m) below the floor at which a player counts as fallen out.")]
+        [Min(0f)] public float FallDepth = 0.6f;
+        [Min(0f)] public float FallShrinkTime = 0.7f;
+        [Tooltip("Fade to black and back in, for the falling player only. 0 = no fade.")]
+        [Min(0f)] public float FallFadeTime = 0.25f;
+        [Min(0f)] public float FallBlackHold = 0.15f;
+        [Min(0f)] public float RespawnAppearTime = 0.3f;
 
         [Header("Character")]
         [Min(0.1f)] public float PlayerRadius = 0.35f;
@@ -42,6 +65,10 @@ namespace Kadenz.Hub
         [Min(0f)] public float DashValidationTolerance = 0.15f;
         [Tooltip("How close (m) a player must be to an interaction anchor.")]
         [Min(0f)] public float InteractRange = 1.6f;
+
+        public BumpConfig ToPropHitConfig() => new BumpConfig(PropDashSpeed, 0f, PropHitRadius);
+
+        public FallConfig ToFallConfig() => new FallConfig(FallShrinkTime, FallFadeTime, FallBlackHold, RespawnAppearTime);
 
         public DashConfig ToDashConfig() => new DashConfig(DashDuration, DashCooldown);
 

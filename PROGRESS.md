@@ -4,7 +4,7 @@
 
 ## Status
 
-- **Active WP:** none. Slice 0 is complete pending the human review below (WP0–WP8 done).
+- **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1"; waiting for the next playtest.
 - **Branch:** `slice-0` (pushed to `origin`)
 - **Mode:** the human asked (2026-11-27) to finish slice 0 **without further human intervention**. The three human checkpoints (after WP3, WP5, WP6) are therefore *deferred*: each one below records what was self-tested, and the "Human review" section lists what a human should still try. Look and feel needs a human; nothing here claims it feels good.
 
@@ -15,7 +15,7 @@
 | WP0 Project skeleton | done | Unity 6000.5.10f1, URP template. Packages: NGO 2.14.0, Transport 6.5.0, Input System 1.20.0, Test Framework 1.7.0, ProBuilder 6.1.4, Multiplayer Play Mode 2.0.2, Pipeline 1.0.1 (editor bridge). asmdefs, `KadenzControls.inputactions`, `HubTuning.asset`, smoke EditMode test. |
 | WP1 Core | done | `RoleSlots`, `HubFlow`, `DashState`, `BumpResolver` (swept), `Knockback`, `ZoneArea`, `ZoneTracker`, `Vec2`, all EditMode-tested. |
 | WP2 NGO bootstrap | done | `Boot` scene + `Bootstrapper` → persistent `PF_NetworkManager` (`ConnectionController`, IMGUI `ConnectionUI`, `CrewHud`). Host spawns `PF_CrewSession`, loads `Hub_CrewRoom`. Editor host + dev build client see each other walk. |
-| WP3 Player controller | done (checkpoint 1 deferred) | `PlayerMotor` (CharacterController, accel, dash, knockback), `PlayerInputReader`, fixed 55° camera, cooldown bar over the head + HUD bar. |
+| WP3 Player controller | done (checkpoint 1 deferred) | `PlayerMotor` (CharacterController, accel, dash, knockback), `PlayerInputReader`, fixed 55° camera, dash-ready dot over the head (was a cooldown bar until feedback round 1). |
 | WP4 Greybox + zones | done | Greybox built by `ContentBuilder` (primitives), `RoleZone` visuals (colour/frame/label/countdown), `CrewRoom`, map table with empty `Interactable` + `Anchor_Interact_MapTable`, `Spawn_01..04`. |
 | WP5 Bump | done (checkpoint 2 deferred) | Host-side `BumpReferee` (swept check), owner applies `KnockbackRpc`, replicated stagger wobble, soft push between players. |
 | WP6 Flow through network | done (checkpoint 3 deferred) | `CrewSession` runs `RoleSlots`/`HubFlow`/`ZoneTracker` on the host, replicates state, loads `Mission_Stub` and returns; disconnect/rejoin handled. |
@@ -29,6 +29,20 @@ Inputs came from a virtual gamepad on each side; the client build was driven thr
 - **Checkpoint 1 (WP3):** walking and dash with gamepad stick/south; dash refused during cooldown (readiness 0.67) and allowed after; host and client see each other's movement. Keyboard (WASD/Space/E), gamepad (stick/South/West), both at once and gamepad hot-plug are covered by `InputBindingTests` (Input System test fixture), not by a real keyboard in play.
 - **Checkpoint 2 (WP5):** host dashed into client → client knocked 2.26 m along the dash (planned 2.25 m), stagger replicated. Host dash into client standing in the pilot zone → client knocked out, host reported the pilot zone free (acceptance 7). Found and fixed: at low frame rates a dash could skip past a target (now swept).
 - **Checkpoint 3 (WP6):** both zones occupied → countdown 2 s → `Mission_Stub` on both with correct roles → back after 6 s with free zones; Interact in the mission returns early; walking out of a zone during the countdown cancels it; client quitting during the countdown cancels it and frees the zone; a new client joins again and gets slot P2. Found and fixed: shared input map was disabled by a remote player's reader; stale positions after the return could briefly count as zone occupancy; quitting a client now shuts NGO down cleanly first so the host notices immediately.
+
+## Feedback round 1 (human playtest, 2026-11-28)
+
+| Feedback | Change |
+|---|---|
+| Walk speed ok, acceleration too slow | `Acceleration` 40 → 80 |
+| Dash length ok, cooldown too long and too prominent | `DashCooldown` 1.5 → 0.9 s (−40 %). Cooldown bar over the head and HUD bar removed; a small white dot over your own head shows "dash ready" |
+| Camera fine | unchanged |
+| Stagger wobble too wild/undirected | Body now leans ~32° into the knockback direction (replicated), holds briefly, then a damped wiggle back upright (`PlayerVisuals`, cosmetic fields) |
+| Small cylinders should react to dashes | Stools are host-simulated physics props (`DashableProp`, NGO `NetworkRigidbody`): dash = kicked away with lift and tumble, walking into them slides them |
+| Bug: dash out of the room, slow fall | Cause: the default cylinder collider is a capsule, so a dash slid up onto a stool and over the 0.6 m wall; the motor had no real gravity. Fixed: flat convex stool colliders, invisible 3 m bounds + lid, real gravity |
+| Falling out should be detected, shrink, fade, respawn at an elevator (< 2 s); add an elevator and a balcony | New balcony behind the north wall (no railing) and an elevator (bottom left, `Anchor_Respawn_Elevator`). Host detects a player below `FallDepth`; the owner plays `FallSequence`: shrink 0.7 s, fade to black, respawn, fade in and pop (~1.2 s, measured 1.3 s from the edge to fully back). Other players see the shrink/pop |
+
+Self-tested: dashes into all walls/corners and over a stool no longer leave the room; dash into a stool kicks it (host and client poses identical); dash off the balcony → back at the elevator after ~1.3 s; new EditMode `FallSequenceTests` and PlayMode `FallingOffBalcony_RespawnsAtElevator_SeenByOtherClient`.
 
 ## How Claude drives the Editor
 
@@ -51,6 +65,9 @@ Inputs came from a virtual gamepad on each side; the client build was driven thr
 - A player who waits inside an already occupied zone takes it over when the occupant leaves (entry order).
 - If the crew pair changes during the countdown, the countdown restarts for the new pair.
 - A staggered player cannot be bumped again until the stagger ends (no stun-lock). Only targets ahead of the dash are hit. Knockback direction = normalised sum of dash direction and contact direction. Knockback speed decays linearly to 0 over the stagger (default 9 m/s × 0.5 s = 2.25 m).
+- Only the local player sees their dash-ready dot (others' readiness is not replicated).
+- Props (stools) are physics objects simulated on the host only; the host decides stool hits the same way as bumps. Stools that fall out go back to their start position.
+- Falling out is decided by the host (player centre more than `FallDepth` below the room floor, or far outside the room). The fade to black is shown only to the player who fell; everyone else sees the shrink and the pop at the elevator. No air control while airborne.
 - Players do not collide with each other (layer `Player` ignores itself); walking into someone gives a soft push apart (`SoftPushStrength`) instead of a hard block.
 - A launched crew member disconnecting during the mission returns everyone to the crew room. Others disconnecting do not affect the mission.
 - The whole session (all players, including extras) loads the stub mission scene; extras see "You are watching". Keeping extras in the hub needs additive/per-client scenes and is out of scope.
@@ -67,20 +84,21 @@ Inputs came from a virtual gamepad on each side; the client build was driven thr
 - An abrupt client crash (no clean quit) is only noticed by the host after Unity Transport's disconnect timeout (~30 s default). The room recovers afterwards (tested).
 - If a client dies while a scene load is in progress, the host waits for it (NGO behaviour) until the disconnect is detected, then returns to the crew room.
 - Bumping a pilot-zone occupant straight towards the cockpit lift does not eject them: the lift blocks the knockback.
+- On a client, a dash into a stool stops at the stool for one round trip before the host kicks it.
 - The template's `Assets/InputSystem_Actions.inputactions` is registered as the Input System's project-wide asset (preloaded); unused by the game.
 - `Packages/manifest.json` has NGO under `testables`, so the Test Runner also lists NGO's own tests.
 
 ## Test status (last run)
 
-- EditMode: 59/59 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 5/5 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
+- EditMode: 64/64 passed (`Kadenz.Tests.EditMode`).
+- PlayMode: 6/6 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked
 
 1. Host + second instance join, see each other — manual two-instance runs (Editor host + build client, release host + dev client) + PlayMode `PlayersSpawn_WithDistinctSlots_OnEveryInstance`. *Smoothness: human.*
 2. Keyboard + gamepad, fixed camera, both at once, hot-plug — `InputBindingTests`; gamepad driven in play. *Real keyboard/gamepad in hand: human.*
-3. Dash ≈3× for 0.2 s, 1.5 s cooldown, visible feedback — `DashStateTests`; in play (refused during cooldown); bar over head + HUD.
+3. Dash ≈3× for 0.2 s, cooldown (now 0.9 s after feedback), visible feedback — `DashStateTests`; in play (refused during cooldown); dash-ready dot over the head.
 4. Bump: knockback, ~0.5 s stagger, host decides, soft push — `BumpResolverTests`, manual (2.26 m knockback), PlayMode dash test.
 5. Zones: one per zone, one zone per player, free on leave, visuals — `RoleSlotsTests`, `ZoneTrackerTests`, manual + screenshots.
 6. Countdown 2 s, visible, cancels on leave/bump/disconnect — `HubFlowTests`, PlayMode tests, manual.
@@ -92,13 +110,13 @@ Inputs came from a virtual gamepad on each side; the client build was driven thr
 
 ## Next steps
 
-- Human review (below). Feed tuning feedback into `HubTuning.asset`.
+- Second playtest of feedback round 1 (lean look, dot, stools, balcony fall). Feed tuning feedback into `HubTuning.asset`.
 - After review: stretch WP9 (pick up / throw a teacup) only if wanted.
 
 ## Human review (deferred checkpoints)
 
 The agent cannot judge feel or look. Please play 5 minutes with two instances (see README "10-minute onboarding"), ideally two people with a gamepad each, and check:
 
-- **Checkpoint 1 (movement/dash):** walk speed and acceleration, turn speed, dash length and cooldown, whether the cooldown bar is readable, camera angle/framing. Tuning: `MoveSpeed`, `Acceleration`, `TurnSpeedDegrees`, `DashSpeedMultiplier`, `DashDuration`, `DashCooldown`.
+- **Checkpoint 1 (movement/dash):** walk speed and acceleration, turn speed, dash length and cooldown, whether the dash-ready dot is readable, camera angle/framing. Tuning: `MoveSpeed`, `Acceleration`, `TurnSpeedDegrees`, `DashSpeedMultiplier`, `DashDuration`, `DashCooldown`.
 - **Checkpoint 2 (bump):** knockback distance and stagger length, whether hits feel fair (host decides; on the client there is network delay), soft push when walking into someone. Tuning: `BumpImpulse`, `StaggerDuration`, `BumpRadius`, `SoftPushStrength`.
 - **Checkpoint 3 (flow):** zone readability (who holds which role), countdown length and visibility, the transition to the stub mission and back, disconnect/rejoin from a second machine on the LAN. Tuning: `CountdownSeconds`, `MissionStubSeconds`, `ZoneSize` (then rebuild content).

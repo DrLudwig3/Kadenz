@@ -52,6 +52,7 @@ namespace Kadenz.Editor
             BuildCrewRoomScene();
             BuildMissionScene();
             ConfigureBuildSettings();
+            RefreshInSceneNetworkIds(CrewRoomScenePath);
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(BootScenePath);
             return "Built slice 0 content.";
@@ -178,12 +179,10 @@ namespace Kadenz.Editor
             trail.receiveShadows = false;
             trail.emitting = false;
 
-            var cooldown = Child("CooldownBar", visual.transform, new Vector3(0f, tuning.PlayerHeight + 0.2f, 0f));
-            cooldown.AddComponent<Billboard>();
-            var back = Primitive(PrimitiveType.Cube, "Back", cooldown.transform, cooldown.transform.position, new Vector3(0.62f, 0.09f, 0.01f), Mat("M_UiBar"), collider: false);
-            SetRendererColor(back.GetComponent<Renderer>(), new Color(0.1f, 0.1f, 0.1f));
-            var fillPivot = Child("FillPivot", cooldown.transform, cooldown.transform.position + new Vector3(-0.3f, 0f, -0.01f));
-            var fill = Primitive(PrimitiveType.Cube, "Fill", fillPivot.transform, fillPivot.transform.position + new Vector3(0.3f, 0f, 0f), new Vector3(0.6f, 0.07f, 0.01f), Mat("M_UiBar"), collider: false);
+            // Shown over the local player's head while a dash is available.
+            var dashReady = Primitive(PrimitiveType.Sphere, "DashReadyDot", visual.transform,
+                new Vector3(0f, tuning.PlayerHeight + 0.25f, 0f), Vector3.one * 0.14f, Mat("M_UiBar"), collider: false);
+            dashReady.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
             Assign(motor, "_tuning", tuning);
             Assign(motor, "_controller", controller);
@@ -193,9 +192,7 @@ namespace Kadenz.Editor
             Assign(visuals, "_body", body.GetComponent<Renderer>());
             Assign(visuals, "_nameTag", nameTag);
             Assign(visuals, "_trail", trail);
-            Assign(visuals, "_cooldownRoot", cooldown);
-            Assign(visuals, "_cooldownFill", fillPivot.transform);
-            Assign(visuals, "_cooldownFillRenderer", fill.GetComponent<Renderer>());
+            Assign(visuals, "_dashReadyDot", dashReady);
             Assign(crew, "_motor", motor);
             Assign(crew, "_input", input);
             Assign(crew, "_visuals", visuals);
@@ -284,7 +281,9 @@ namespace Kadenz.Editor
             // --- greybox (pure visuals + static colliders) ---
             var greybox = new GameObject("Greybox").transform;
             Primitive(PrimitiveType.Cube, "SM_Floor", greybox, new Vector3(0f, -0.1f, 0f), new Vector3(12f, 0.2f, 8f), Mat("M_Floor"));
-            Primitive(PrimitiveType.Cube, "SM_Wall_North", greybox, new Vector3(0f, 0.3f, 4.1f), new Vector3(12.4f, 0.6f, 0.2f), Mat("M_Wall"));
+            // The north wall has an opening onto the balcony (x 2..5).
+            Primitive(PrimitiveType.Cube, "SM_Wall_North_W", greybox, new Vector3(-2.1f, 0.3f, 4.1f), new Vector3(8.2f, 0.6f, 0.2f), Mat("M_Wall"));
+            Primitive(PrimitiveType.Cube, "SM_Wall_North_E", greybox, new Vector3(5.6f, 0.3f, 4.1f), new Vector3(1.2f, 0.6f, 0.2f), Mat("M_Wall"));
             Primitive(PrimitiveType.Cube, "SM_Wall_South", greybox, new Vector3(0f, 0.3f, -4.1f), new Vector3(12.4f, 0.6f, 0.2f), Mat("M_Wall"));
             Primitive(PrimitiveType.Cube, "SM_Wall_West", greybox, new Vector3(-6.1f, 0.3f, 0f), new Vector3(0.2f, 0.6f, 8f), Mat("M_Wall"));
             Primitive(PrimitiveType.Cube, "SM_Wall_East", greybox, new Vector3(6.1f, 0.3f, 0f), new Vector3(0.2f, 0.6f, 8f), Mat("M_Wall"));
@@ -293,9 +292,16 @@ namespace Kadenz.Editor
             Primitive(PrimitiveType.Cube, "SM_Crate_01", greybox, new Vector3(-1.9f, 0.35f, -2.7f), Vector3.one * 0.7f, Mat("M_Prop"));
             Primitive(PrimitiveType.Cube, "SM_Crate_02", greybox, new Vector3(2.5f, 0.35f, 2.9f), Vector3.one * 0.7f, Mat("M_Prop"));
             Primitive(PrimitiveType.Cube, "SM_Crate_03", greybox, new Vector3(-4.6f, 0.35f, 3.0f), Vector3.one * 0.7f, Mat("M_Prop"));
-            Primitive(PrimitiveType.Cylinder, "SM_Stool_01", greybox, new Vector3(1.9f, 0.225f, -2.5f), new Vector3(0.5f, 0.225f, 0.5f), Mat("M_Prop"));
-            Primitive(PrimitiveType.Cylinder, "SM_Stool_02", greybox, new Vector3(-2.9f, 0.225f, 2.7f), new Vector3(0.5f, 0.225f, 0.5f), Mat("M_Prop"));
-            Primitive(PrimitiveType.Cylinder, "SM_Stool_03", greybox, new Vector3(4.4f, 0.225f, -2.9f), new Vector3(0.5f, 0.225f, 0.5f), Mat("M_Prop"));
+            BuildBounds(greybox);
+            BuildBalcony(greybox);
+
+            var propRoot = new GameObject("Props").transform;
+            var props = new Object[]
+            {
+                BuildStool(propRoot, "Prop_Stool_01", new Vector3(1.9f, 0f, -2.5f)),
+                BuildStool(propRoot, "Prop_Stool_02", new Vector3(-2.9f, 0f, 2.7f)),
+                BuildStool(propRoot, "Prop_Stool_03", new Vector3(4.4f, 0f, -2.9f)),
+            };
 
             // --- logic ---
             var logic = new GameObject("CrewRoom");
@@ -309,6 +315,8 @@ namespace Kadenz.Editor
             var interactable = mapTable.AddComponent<Interactable>();
             Assign(interactable, "_interactionId", "map_table");
             Assign(interactable, "_anchor", mapAnchor.transform);
+
+            var respawn = BuildElevator(logic.transform, new Vector3(-5f, 0f, -3.05f));
 
             var engineer = BuildZone(logic.transform, Role.Engineer, new Vector3(-3.9f, 0f, 0f), tuning);
             var pilot = BuildZone(logic.transform, Role.Pilot, new Vector3(3.6f, 0f, 0f), tuning);
@@ -331,7 +339,106 @@ namespace Kadenz.Editor
             AssignArray(room, "_zones", new Object[] { engineer, pilot });
             AssignArray(room, "_spawnPoints", spawns.Cast<Object>().ToArray());
             AssignArray(room, "_interactables", new Object[] { interactable });
+            AssignArray(room, "_props", props);
+            Assign(room, "_respawnPoint", respawn);
             Save(scene, CrewRoomScenePath);
+        }
+
+        /// <summary>
+        /// Invisible walls and a lid around the room. The visible walls are low so the camera sees over them;
+        /// these stop players and flying props from getting out.
+        /// </summary>
+        private static void BuildBounds(Transform parent)
+        {
+            const float height = 3f;
+            var bounds = new GameObject("Bounds").transform;
+            bounds.SetParent(parent, false);
+            BoundsBox(bounds, "Bound_North_W", new Vector3(-2.1f, height * 0.5f, 4.1f), new Vector3(8.2f, height, 0.2f));
+            BoundsBox(bounds, "Bound_North_E", new Vector3(5.6f, height * 0.5f, 4.1f), new Vector3(1.2f, height, 0.2f));
+            BoundsBox(bounds, "Bound_South", new Vector3(0f, height * 0.5f, -4.1f), new Vector3(12.4f, height, 0.2f));
+            BoundsBox(bounds, "Bound_West", new Vector3(-6.1f, height * 0.5f, 0f), new Vector3(0.2f, height, 8.4f));
+            BoundsBox(bounds, "Bound_East", new Vector3(6.1f, height * 0.5f, 0f), new Vector3(0.2f, height, 8.4f));
+            BoundsBox(bounds, "Bound_Lid", new Vector3(0f, height + 0.1f, 0f), new Vector3(12.4f, 0.2f, 8.4f));
+        }
+
+        /// <summary>
+        /// A balcony outside the north wall without a railing: players (and stools) can fall off it
+        /// and come back at the elevator.
+        /// </summary>
+        private static void BuildBalcony(Transform parent)
+        {
+            var balcony = new GameObject("Balcony").transform;
+            balcony.SetParent(parent, false);
+            Primitive(PrimitiveType.Cube, "SM_BalconyFloor", balcony, new Vector3(3.5f, -0.1f, 5.1f), new Vector3(3f, 0.2f, 2f), Mat("M_Floor"));
+            // A brass trim along the open edges hints that this is the end of the deck (no collider: you can walk off).
+            Primitive(PrimitiveType.Cube, "SM_BalconyTrim_N", balcony, new Vector3(3.5f, 0.01f, 6.05f), new Vector3(3f, 0.02f, 0.1f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_BalconyTrim_W", balcony, new Vector3(2.05f, 0.01f, 5.1f), new Vector3(0.1f, 0.02f, 2f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_BalconyTrim_E", balcony, new Vector3(4.95f, 0.01f, 5.1f), new Vector3(0.1f, 0.02f, 2f), Mat("M_Brass"), collider: false);
+            // Struts under the deck so it reads as hanging off the hull.
+            Primitive(PrimitiveType.Cube, "SM_BalconyStrut_W", balcony, new Vector3(2.3f, -0.7f, 4.8f), new Vector3(0.15f, 1.2f, 0.15f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_BalconyStrut_E", balcony, new Vector3(4.7f, -0.7f, 4.8f), new Vector3(0.15f, 1.2f, 0.15f), Mat("M_Brass"), collider: false);
+        }
+
+        /// <summary>The elevator players come back in after falling out. Returns the respawn anchor.</summary>
+        private static Transform BuildElevator(Transform parent, Vector3 center)
+        {
+            var elevator = Child("Elevator", parent, center);
+            var visual = Child("Visual", elevator.transform, center);
+            Primitive(PrimitiveType.Cube, "SM_ElevatorPlate", visual.transform, center + new Vector3(0f, 0.015f, 0f), new Vector3(1.3f, 0.03f, 1.3f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_ElevatorPost_NW", visual.transform, center + new Vector3(-0.6f, 1f, 0.6f), new Vector3(0.1f, 2f, 0.1f), Mat("M_Brass"));
+            Primitive(PrimitiveType.Cube, "SM_ElevatorPost_SW", visual.transform, center + new Vector3(-0.6f, 1f, -0.6f), new Vector3(0.1f, 2f, 0.1f), Mat("M_Brass"));
+            Primitive(PrimitiveType.Cube, "SM_ElevatorBeam", visual.transform, center + new Vector3(-0.6f, 2.05f, 0f), new Vector3(0.12f, 0.1f, 1.3f), Mat("M_Brass"), collider: false);
+            Label("Label", visual.transform, center + new Vector3(0f, 2.1f, 0f), 0.07f).text = "Elevator";
+            var anchor = Child("Anchor_Respawn_Elevator", elevator.transform, center);
+            // Face into the room.
+            anchor.transform.rotation = Quaternion.Euler(0f, 60f, 0f);
+            return anchor.transform;
+        }
+
+        private static void BoundsBox(Transform parent, string name, Vector3 center, Vector3 size)
+        {
+            var go = Child(name, parent, center);
+            go.AddComponent<BoxCollider>().size = size;
+        }
+
+        /// <summary>A stool players can kick around: host-simulated rigidbody, synced to clients.</summary>
+        private static DashableProp BuildStool(Transform parent, string name, Vector3 floorPosition)
+        {
+            const float radius = 0.25f;
+            const float height = 0.45f;
+            var root = Child(name, parent, floorPosition);
+            var body = root.AddComponent<Rigidbody>();
+            body.mass = 2f;
+            body.linearDamping = 0.4f;
+            body.angularDamping = 0.6f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            root.AddComponent<NetworkObject>();
+            var networkTransform = root.AddComponent<NetworkTransform>();
+            networkTransform.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            networkTransform.SyncScaleX = false;
+            networkTransform.SyncScaleY = false;
+            networkTransform.SyncScaleZ = false;
+            networkTransform.Interpolate = true;
+            root.AddComponent<NetworkRigidbody>();
+            var prop = root.AddComponent<DashableProp>();
+
+            // Flat-sided collider: the default cylinder collider is a capsule, which players could slide up onto.
+            var colliderObject = Child("Collider", root.transform, floorPosition + new Vector3(0f, height * 0.5f, 0f));
+            colliderObject.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f);
+            var meshCollider = colliderObject.AddComponent<MeshCollider>();
+            var template = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            meshCollider.sharedMesh = template.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(template);
+            meshCollider.convex = true;
+
+            var visual = Child("Visual", root.transform, floorPosition);
+            Primitive(PrimitiveType.Cylinder, "SM_Stool", visual.transform, floorPosition + new Vector3(0f, height * 0.5f, 0f),
+                new Vector3(radius * 2f, height * 0.5f, radius * 2f), Mat("M_Prop"), collider: false);
+
+            Assign(prop, "_body", body);
+            AssignFloat(prop, "_radius", radius);
+            return prop;
         }
 
         private static RoleZone BuildZone(Transform parent, Role role, Vector3 center, HubTuning tuning)
@@ -384,6 +491,27 @@ namespace Kadenz.Editor
             Assign(view, "_cockpitLabel", cockpitLabel);
             Assign(view, "_engineeringLabel", engineeringLabel);
             Save(scene, MissionScenePath);
+        }
+
+        /// <summary>
+        /// NGO derives an in-scene NetworkObject's id from its place in the saved scene, so objects created
+        /// in a new, unsaved scene still have id 0. Reopen the saved scene, let NGO generate the ids, save again.
+        /// </summary>
+        private static void RefreshInSceneNetworkIds(string scenePath)
+        {
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            var validate = typeof(NetworkObject).GetMethod("OnValidate",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var networkObject in root.GetComponentsInChildren<NetworkObject>(true))
+                {
+                    validate?.Invoke(networkObject, null);
+                    EditorUtility.SetDirty(networkObject);
+                }
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
 
         private static void ConfigureBuildSettings()
@@ -466,21 +594,6 @@ namespace Kadenz.Editor
             return text;
         }
 
-        private static void SetRendererColor(Renderer renderer, Color color)
-        {
-            // Edit-time tint stored on the renderer via a dedicated material instance would be a binary-free asset;
-            // a property block is not serialized, so use a separate material for the dark bar background.
-            var path = $"{MaterialDir}/M_UiBarBack.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(Mat("M_UiBar"));
-                AssetDatabase.CreateAsset(material, path);
-            }
-            material.SetColor("_BaseColor", color);
-            renderer.sharedMaterial = material;
-        }
-
         private static GameObject SavePrefab(GameObject root, string path)
         {
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -500,6 +613,13 @@ namespace Kadenz.Editor
         {
             var so = new SerializedObject(target);
             so.FindProperty(field).stringValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AssignFloat(Object target, string field, float value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).floatValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
