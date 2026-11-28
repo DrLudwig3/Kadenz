@@ -13,6 +13,7 @@ namespace Kadenz.Hub
         public const string InteractAction = "Interact";
         public const string UseAction = "Use";
         public const string DropAction = "Drop";
+        public const string ThrowAction = "Throw";
 
         [SerializeField] private InputActionAsset _actions;
 
@@ -22,6 +23,7 @@ namespace Kadenz.Hub
         private InputAction _interact;
         private InputAction _use;
         private InputAction _drop;
+        private InputAction _throw;
         private bool _active;
         private InputDevice _lastDevice;
 
@@ -30,6 +32,7 @@ namespace Kadenz.Hub
         public bool InteractPressed => _active && _interact.WasPressedThisFrame();
         public bool UsePressed => _active && _use.WasPressedThisFrame();
         public bool DropPressed => _active && _drop.WasPressedThisFrame();
+        public bool ThrowPressed => _active && _throw.WasPressedThisFrame();
 
         private void Awake()
         {
@@ -39,6 +42,7 @@ namespace Kadenz.Hub
             _interact = _map.FindAction(InteractAction, throwIfNotFound: true);
             _use = _map.FindAction(UseAction, throwIfNotFound: true);
             _drop = _map.FindAction(DropAction, throwIfNotFound: true);
+            _throw = _map.FindAction(ThrowAction, throwIfNotFound: true);
         }
 
         /// <summary>Only the locally owned player reads input.</summary>

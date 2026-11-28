@@ -100,9 +100,27 @@ namespace Kadenz.Net
         public void Drop(CrewPlayer player, Vector3 reportedHandPosition)
         {
             if (!TryGetCarried(player, out var can)) return;
+            Release(player, can, TrustedHandPosition(player, reportedHandPosition), player.transform.forward * _tuning.DropSpeed);
+        }
+
+        private static Vector3 TrustedHandPosition(CrewPlayer player, Vector3 reported)
+        {
             var hand = player.HoldPoint.position;
-            var position = (reportedHandPosition - hand).magnitude <= DropPositionTolerance ? reportedHandPosition : hand;
-            Release(player, can, position, player.transform.forward * _tuning.DropSpeed);
+            return (reported - hand).magnitude <= DropPositionTolerance ? reported : hand;
+        }
+
+        /// <summary>Throws the carried can along <paramref name="reportedDirection"/> (the carrier's facing) in a flat arc.</summary>
+        public void Throw(CrewPlayer player, Vector3 reportedHandPosition, Vector3 reportedDirection)
+        {
+            if (!TryGetCarried(player, out var can)) return;
+            var position = TrustedHandPosition(player, reportedHandPosition);
+            reportedDirection.y = 0f;
+            var direction = reportedDirection.sqrMagnitude > 0.01f ? reportedDirection.normalized : player.transform.forward;
+            Release(player, can, position, direction * _tuning.ThrowSpeed + Vector3.up * _tuning.ThrowLift);
+
+            // Tumbles end over end, away from the thrower.
+            var body = can.GetComponent<Rigidbody>();
+            if (body != null) body.angularVelocity = Vector3.Cross(Vector3.up, direction) * _tuning.ThrowSpin;
         }
 
         /// <summary>The carrier was bumped, fell out or left: the can falls where their hand is.</summary>

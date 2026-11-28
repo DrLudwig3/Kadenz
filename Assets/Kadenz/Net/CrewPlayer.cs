@@ -288,6 +288,8 @@ namespace Kadenz.Net
             }
             if (IsCarrying && _input.UsePressed) RequestUseRpc();
             if (IsCarrying && _input.DropPressed) RequestDropRpc(HoldPoint.position);
+            // The owner's facing is sent along: the host's copy of the rotation lags behind.
+            if (IsCarrying && _input.ThrowPressed) RequestThrowRpc(HoldPoint.position, transform.forward);
         }
 
         private CrewCan NearestLooseCan(CrewRoom room, Vector3 position, out float bestDistance)
@@ -379,6 +381,12 @@ namespace Kadenz.Net
         private void RequestDropRpc(Vector3 handPosition)
         {
             if (Session != null) Session.HandleDrop(this, handPosition);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestThrowRpc(Vector3 handPosition, Vector3 direction)
+        {
+            if (Session != null) Session.HandleThrow(this, handPosition, direction);
         }
 
         [Rpc(SendTo.Server)]

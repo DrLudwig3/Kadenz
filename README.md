@@ -23,9 +23,9 @@ Online co-op prototype (Unity 6.5, URP, Netcode for GameObjects). Slice 0 is the
 | Interact (vending machine, pick up a can; ends the stub mission early) | E | West (X / Square) |
 | Use (drink the carried can) | F | North (Y / Triangle) |
 | Drop (the carried can) | G | East (B / Circle) |
-| Throw (reserved, unused) | Q | Right shoulder |
+| Throw (the carried can) | Q | Right shoulder (RB / R1) |
 
-Keyboard and gamepad work at the same time and gamepads can be plugged in while playing. Only the focused window gets keyboard input. Button prompts ("[E] Pick up") appear only for you, only when something is in range, and show the button of the device you used last (keyboard key, Xbox or PlayStation button). While you carry something, the bottom left of the screen shows what is in your hand and the buttons to drink or drop it.
+Keyboard and gamepad work at the same time and gamepads can be plugged in while playing. Only the focused window gets keyboard input. Button prompts ("[E] Pick up") appear only for you, only when something is in range, and show the button of the device you used last (keyboard key, Xbox or PlayStation button). While you carry something, the bottom left of the screen shows what is in your hand and the buttons to drink, throw or drop it.
 
 ### What to look at
 
@@ -33,7 +33,7 @@ Keyboard and gamepad work at the same time and gamepads can be plugged in while 
 - Bump: dash into someone → they lean hard into the push direction, then wiggle back upright (stagger). Walking into someone only pushes softly.
 - Stools: dash into a stool to kick it across the room; walking into one slides it along.
 - Vending machine (red, right wall): stand in front of it and press Interact to get a can. The supply is endless; at most 12 cans exist at once (the oldest loose can disappears). Cans can be dashed into and nudged by walking through them; players are not blocked by cans.
-- Cans: Interact next to a can picks it up, Drop puts it down, Use drinks it (the can is gone and a crushed can is tossed over your shoulder; it shrinks away after 2.5 s). Getting bumped or falling out makes you drop it.
+- Cans: Interact next to a can picks it up, Drop puts it down, Throw tosses it forward in a flat arc (about 4 m; it knocks other cans and stools about, players are not hit yet), Use drinks it (the can is gone and a crushed can is tossed over your shoulder; it shrinks away after 2.5 s). Getting bumped or falling out makes you drop it.
 - Lost items: every prop has a "When lost" setting (`DashableProp`): cans and trash disappear when they fall overboard, stools come back at their start after 5 s, and items that must never be lost (later: tokens) drop back in at the elevator.
 - Balcony (top right, through the gap in the back wall) has no railing: walk or get bumped off it and you shrink away, the screen fades to black and you come back at the **Elevator** (bottom left) in under 2 s. The same safety net catches anyone who ends up below the floor anywhere.
 - Zones turn the occupant's colour and show their name. With both zones held: "Launch in 2/1" on screen and on the zones. Leave, get bumped out, or disconnect → countdown stops.

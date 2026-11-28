@@ -62,10 +62,11 @@ namespace Kadenz.Net
             if (item == null || local.IsFalling) return;
             var use = local.ButtonLabel(PlayerInputReader.UseAction);
             var drop = local.ButtonLabel(PlayerInputReader.DropAction);
-            var box = new Rect(16, Screen.height - 120, 240, 74);
+            var toss = local.ButtonLabel(PlayerInputReader.ThrowAction);
+            var box = new Rect(16, Screen.height - 120, 330, 74);
             GUI.Box(box, GUIContent.none);
             GUI.Label(new Rect(box.x + 12, box.y + 8, box.width - 24, 28), $"In hand: {item}", _handsTitle);
-            GUI.Label(new Rect(box.x + 12, box.y + 40, box.width - 24, 26), $"[{use}] Drink     [{drop}] Drop", _handsButtons);
+            GUI.Label(new Rect(box.x + 12, box.y + 40, box.width - 24, 26), $"[{use}] Drink    [{toss}] Throw    [{drop}] Drop", _handsButtons);
         }
 
         /// <summary>Black overlay while the local player falls out and respawns.</summary>

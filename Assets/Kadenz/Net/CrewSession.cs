@@ -183,6 +183,11 @@ namespace Kadenz.Net
             if (PlayersActive) _cans.Drop(player, handPosition);
         }
 
+        internal void HandleThrow(CrewPlayer player, Vector3 handPosition, Vector3 direction)
+        {
+            if (PlayersActive) _cans.Throw(player, handPosition, direction);
+        }
+
         internal void HandleUse(CrewPlayer player)
         {
             if (PlayersActive) _cans.Use(player, Time.timeAsDouble);

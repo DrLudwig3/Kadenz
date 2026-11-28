@@ -55,6 +55,12 @@ namespace Kadenz.Hub
         [Min(0f)] public float PickupRange = 1.1f;
         [Tooltip("Forward speed (m/s) a dropped can gets.")]
         [Min(0f)] public float DropSpeed = 1.2f;
+        [Tooltip("Forward speed (m/s) of a thrown can.")]
+        [Min(0f)] public float ThrowSpeed = 7f;
+        [Tooltip("Upward speed (m/s) of a thrown can, for a flat arc.")]
+        [Min(0f)] public float ThrowLift = 2f;
+        [Tooltip("Tumble (rad/s) of a thrown can.")]
+        [Min(0f)] public float ThrowSpin = 10f;
         [Tooltip("Speed (m/s) the crushed can is tossed away with after drinking.")]
         [Min(0f)] public float TrashTossSpeed = 2.5f;
         [Tooltip("Seconds until the crushed can disappears.")]

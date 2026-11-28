@@ -331,6 +331,41 @@ namespace Kadenz.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Can_Thrown_FliesAlongFacing_SeenByEveryone()
+        {
+            var user = ServerCopyOf(ClientId(0));
+            CrewRoom.Active.TryGetInteractable("vending_machine", out var machine);
+            user.SendTeleport(machine.AnchorPosition, 90f);
+            yield return WaitForConditionOrTimeOut(() => (user.transform.position - machine.AnchorPosition).magnitude < 0.3f);
+            AssertOnTimeout("user did not reach the vending machine");
+            _serverSession.HandleInteract(user, "vending_machine");
+            yield return WaitForConditionOrTimeOut(() => _serverSession.LiveCans == 1);
+            AssertOnTimeout("no can dispensed");
+
+            CrewCan can = null;
+            foreach (var spawned in m_ServerNetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.TryGetComponent(out CrewCan found)) can = found;
+            }
+            var canId = can.NetworkObjectId;
+            yield return new WaitForSeconds(0.5f);
+            _serverSession.HandlePickUp(user, canId);
+            Assert.That(user.IsCarrying, Is.True, "host refused the pickup");
+
+            // Thrown away from the machine, into the room.
+            var hand = user.HoldPoint.position;
+            _serverSession.HandleThrow(user, hand, Vector3.left);
+            Assert.That(user.IsCarrying, Is.False, "still carrying after the throw");
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
+            {
+                var seen = nm.SpawnManager.SpawnedObjects[canId].transform.position;
+                return !nm.SpawnManager.SpawnedObjects[canId].GetComponent<CrewCan>().IsHeld && hand.x - seen.x > 2.5f;
+            }));
+            AssertOnTimeout("the thrown can did not fly at least 2.5 m along the facing on every instance");
+            Assert.That(Mathf.Abs(can.transform.position.z - hand.z), Is.LessThan(1f), "can left the throw line");
+        }
+
+        [UnityTest]
         public IEnumerator FallingOffBalcony_RespawnsAtElevator_SeenByOtherClient()
         {
             var faller = ClientId(0);
