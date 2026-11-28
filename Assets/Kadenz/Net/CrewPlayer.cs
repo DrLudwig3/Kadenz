@@ -24,6 +24,7 @@ namespace Kadenz.Net
         [SerializeField] private PlayerVisuals _visuals;
         [SerializeField] private NetworkTransform _networkTransform;
         [SerializeField] private CharacterController _controller;
+        [SerializeField] private ThrowAimIndicator _aim;
 
         private readonly NetworkVariable<int> _slot = new NetworkVariable<int>(-1);
         private readonly NetworkVariable<bool> _dashing =
@@ -53,6 +54,8 @@ namespace Kadenz.Net
         private FallSequence _fall;
         private Vector3 _respawnPosition;
         private float _respawnYaw;
+        // Owner: the throw button is held with a can in hand.
+        private bool _aiming;
 
         /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
         public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
@@ -202,7 +205,7 @@ namespace Kadenz.Net
 
             UpdateInteraction();
 
-            _motor.Tick(_input.Move, SoftPush(), Time.deltaTime);
+            _motor.Tick(_aiming ? _input.Move * Tuning.AimMoveFactor : _input.Move, SoftPush(), Time.deltaTime);
 
             if (_dashing.Value != _motor.IsDashing) _dashing.Value = _motor.IsDashing;
             if (_staggered.Value != _motor.IsStaggered) _staggered.Value = _motor.IsStaggered;
@@ -288,9 +291,47 @@ namespace Kadenz.Net
             }
             if (IsCarrying && _input.UsePressed) RequestUseRpc();
             if (IsCarrying && _input.DropPressed) RequestDropRpc(HoldPoint.position);
-            // The owner's facing is sent along: the host's copy of the rotation lags behind.
-            if (IsCarrying && _input.ThrowPressed) RequestThrowRpc(HoldPoint.position, transform.forward);
+            UpdateThrow();
         }
+
+        /// <summary>
+        /// Owner: hold Throw with a can to aim (flight preview), release to throw along the facing. With empty
+        /// hands, pressing Throw opens a short catch window for a can flying at you.
+        /// </summary>
+        private void UpdateThrow()
+        {
+            if (_input.ThrowPressed)
+            {
+                if (IsCarrying) _aiming = true;
+                else
+                {
+                    RequestCatchRpc();
+                    _aim.FlashCatch(Tuning.CatchWindow);
+                }
+            }
+            // Bumped or otherwise lost the can while aiming.
+            if (_aiming && !IsCarrying) _aiming = false;
+
+            if (!_aiming)
+            {
+                _aim.HideArc();
+                return;
+            }
+            if (_input.ThrowReleased)
+            {
+                _aiming = false;
+                _aim.HideArc();
+                // The owner's facing is sent along: the host's copy of the rotation lags behind.
+                RequestThrowRpc(HoldPoint.position, transform.forward);
+                return;
+            }
+            var velocity = transform.forward * Tuning.ThrowSpeed + Vector3.up * Tuning.ThrowLift;
+            _aim.ShowArc(HoldPoint.position, velocity, Physics.gravity.magnitude, CarriedDamping(), transform.position.y);
+        }
+
+        private float CarriedDamping() =>
+            NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_carried.Value, out var item)
+            && item.TryGetComponent(out DashableProp prop) ? prop.Body.linearDamping : 0f;
 
         private CrewCan NearestLooseCan(CrewRoom room, Vector3 position, out float bestDistance)
         {
@@ -320,6 +361,8 @@ namespace Kadenz.Net
             var room = CrewRoom.Active;
             if (room == null) return;
             room.TargetPrompt.Hide();
+            _aiming = false;
+            _aim.HideArc();
         }
 
         // ---------- host side ----------
@@ -387,6 +430,12 @@ namespace Kadenz.Net
         private void RequestThrowRpc(Vector3 handPosition, Vector3 direction)
         {
             if (Session != null) Session.HandleThrow(this, handPosition, direction);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestCatchRpc()
+        {
+            if (Session != null) Session.HandleCatch(this);
         }
 
         [Rpc(SendTo.Server)]

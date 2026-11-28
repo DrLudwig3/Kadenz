@@ -365,6 +365,76 @@ namespace Kadenz.Tests.PlayMode
             Assert.That(Mathf.Abs(can.transform.position.z - hand.z), Is.LessThan(1f), "can left the throw line");
         }
 
+        private CrewCan _givenCan;
+
+        /// <summary>Gets a fresh can from the vending machine into <paramref name="user"/>'s hands (in <see cref="_givenCan"/>).</summary>
+        private IEnumerator GiveCanAtMachine(CrewPlayer user)
+        {
+            CrewRoom.Active.TryGetInteractable("vending_machine", out var machine);
+            user.SendTeleport(machine.AnchorPosition, 90f);
+            yield return WaitForConditionOrTimeOut(() => (user.transform.position - machine.AnchorPosition).magnitude < 0.3f);
+            AssertOnTimeout("user did not reach the vending machine");
+            var before = _serverSession.LiveCans;
+            _serverSession.HandleInteract(user, "vending_machine");
+            yield return WaitForConditionOrTimeOut(() => _serverSession.LiveCans == before + 1);
+            AssertOnTimeout("no can dispensed");
+            _givenCan = null;
+            foreach (var spawned in m_ServerNetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.TryGetComponent(out CrewCan found) && !found.IsHeld) _givenCan = found;
+            }
+            yield return new WaitForSeconds(0.5f);
+            _serverSession.HandlePickUp(user, _givenCan.NetworkObjectId);
+            Assert.That(user.IsCarrying, Is.True, "host refused the pickup");
+        }
+
+        /// <summary>Puts <paramref name="target"/> <paramref name="distance"/> m west of the thrower, facing them.</summary>
+        private IEnumerator PlaceInLine(CrewPlayer thrower, CrewPlayer target, float distance)
+        {
+            var spot = thrower.transform.position + Vector3.left * distance;
+            target.SendTeleport(spot, 90f);
+            yield return WaitForConditionOrTimeOut(() => (target.transform.position - spot).magnitude < 0.3f);
+            AssertOnTimeout("target did not reach its spot");
+            yield return new WaitForSeconds(0.2f);
+        }
+
+        [UnityTest]
+        public IEnumerator ThrownCan_HitsPlayer_StaggersThem_SeenByEveryone()
+        {
+            var thrower = ServerCopyOf(ClientId(0));
+            var target = ServerCopyOf(ClientId(1));
+            yield return GiveCanAtMachine(thrower);
+            yield return PlaceInLine(thrower, target, 2f);
+
+            _serverSession.HandleThrow(thrower, thrower.HoldPoint.position, Vector3.left);
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
+                CrewPlayer.FindFor(nm, target.PlayerId).IsStaggered));
+            AssertOnTimeout("the hit player was not staggered on every instance");
+            Assert.That(target.IsCarrying, Is.False, "a hit must not end in a catch");
+            Assert.That(thrower.IsStaggered, Is.False, "the thrower was hit by their own can");
+        }
+
+        [UnityTest]
+        public IEnumerator ThrownCan_CaughtWithEmptyHands_EndsUpInHand()
+        {
+            var thrower = ServerCopyOf(ClientId(0));
+            var target = ServerCopyOf(ClientId(1));
+            yield return GiveCanAtMachine(thrower);
+            var canId = _givenCan.NetworkObjectId;
+            yield return PlaceInLine(thrower, target, 2.5f);
+
+            _serverSession.HandleThrow(thrower, thrower.HoldPoint.position, Vector3.left);
+            yield return new WaitForSeconds(0.15f);
+            _serverSession.HandleCatch(target);
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
+            {
+                var seen = CrewPlayer.FindFor(nm, target.PlayerId);
+                return seen.IsCarrying && seen.CarriedObjectId == canId;
+            }));
+            AssertOnTimeout("the catcher does not hold the can on every instance");
+            Assert.That(target.IsStaggered, Is.False, "a catch must not stagger");
+        }
+
         [UnityTest]
         public IEnumerator FallingOffBalcony_RespawnsAtElevator_SeenByOtherClient()
         {

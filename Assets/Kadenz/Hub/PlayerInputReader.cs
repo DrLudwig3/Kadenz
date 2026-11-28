@@ -33,6 +33,7 @@ namespace Kadenz.Hub
         public bool UsePressed => _active && _use.WasPressedThisFrame();
         public bool DropPressed => _active && _drop.WasPressedThisFrame();
         public bool ThrowPressed => _active && _throw.WasPressedThisFrame();
+        public bool ThrowReleased => _active && _throw.WasReleasedThisFrame();
 
         private void Awake()
         {

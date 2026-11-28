@@ -57,7 +57,7 @@ The owner's package `com.jonasfoerster.cheatconsole` is installed via git URL pi
 ## Carrying cans and button prompts (2026-11-28)
 
 - Prompts: one floating "[button] action" hint over the thing Interact would use (nearest loose can within `PickupRange`, or an interactable with a prompt text within `InteractRange`; the nearer wins) Each instance drives it for its own player only. While carrying, the HUD shows "In hand: Can" with "[Use] Drink [Drop] Drop" at the bottom left (owner's request: in the screen UI, not at the player). The button text comes from the device used last (`PlayerInputReader.ButtonLabel`): keyboard E/F/G, Xbox X/Y/B, PlayStation Square/Triangle/Circle; falls back to the keyboard after a pad is unplugged.
-- Controls (owner asked for separate pick-up and drop buttons): Interact E / West picks up, new Use F / North drinks, new Drop G / East drops. Throw Q / right shoulder throws the carried can along the thrower's facing (sent with the request, the host's copy of the rotation lags) at `ThrowSpeed` 7 m/s forward + `ThrowLift` 2 m/s up, tumbling. A thrown can does not hit players yet (cans ignore the Player layer); see the parking lot.
+- Controls (owner asked for separate pick-up and drop buttons): Interact E / West picks up, new Use F / North drinks, new Drop G / East drops. Throw Q / right shoulder throws the carried can along the thrower's facing (sent with the request, the host's copy of the rotation lags) at `ThrowSpeed` 7 m/s forward + `ThrowLift` 2 m/s up, tumbling. Hold Throw to aim (move input x `AimMoveFactor` 0.35, owner-only preview `ThrowAimIndicator`: 10 dots along the predicted flight using `Core.ThrowArc` with the can's rigidbody damping, landing marker, stops at the first wall/table via linecast), release to throw. Thrown cans: the host tracks each flight (`Core.ThrowCatch`, used by `CanSupply`) until it is slower than 2 m/s or 1.5 s old. Cans pass through players physically, so contact is a host check: within `ThrowHitRadius` 0.5 m (floor distance) and between ankle and head height. Contact with an open catch and empty hands = catch (`CatchRadius` 0.75 m); otherwise hit = knockback `ThrowHitImpulse` 6 m/s along the flight for `StaggerDuration`, the can bounces back. Rules: staggered players are not hit again, the thrower is immune for 0.3 s, catch window 0.4 s after pressing Throw with empty hands, retry after 0.7 s unless the catch succeeded. Catch disc flashes locally only. Assumption (owner asked "should there be a catch?"): yes, on the Throw button, as proposed.
 - Host decides pickup (range + tolerance), drop (uses the carrier's reported hand position if close to the host's view), drink (can despawns, `PF_Trash` tossed over the shoulder, despawned after `TrashLifetime`, shrinks on every instance). Bumped, falling out, disconnecting or a scene change drops / clears the carried can. The cap never evicts a carried can.
 - The carried can is drawn at the carrier's local hand on every instance (no network lag on the hand); its collider is off while carried.
 - Lost props (owner's request): `DashableProp.WhenLost` = Disappear (cans, trash), RespawnAtElevator (must never be lost, e.g. later tokens), RespawnAtOrigin (stools: frozen out of sight, back at the start after `PropRespawnDelay` 5 s).
@@ -111,8 +111,8 @@ Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layo
 
 ## Test status (last run)
 
-- EditMode: 69/69 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 9/9 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
+- EditMode: 83/83 passed (`Kadenz.Tests.EditMode`).
+- PlayMode: 11/11 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked

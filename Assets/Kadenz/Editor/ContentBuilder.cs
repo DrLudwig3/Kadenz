@@ -205,6 +205,29 @@ namespace Kadenz.Editor
                 new Vector3(0f, tuning.PlayerHeight + 0.25f, 0f), Vector3.one * 0.14f, Mat("M_UiBar"), collider: false);
             dashReady.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
+            // Local aiming aid (dots along the predicted flight, landing marker) and the catch disc.
+            // Outside Visual so it neither leans nor shrinks with the body; positions are set in world space.
+            var aimRoot = Child("AimIndicator", root.transform, Vector3.zero);
+            var aim = aimRoot.AddComponent<ThrowAimIndicator>();
+            var dots = new Object[10];
+            for (var i = 0; i < dots.Length; i++)
+            {
+                var dot = Primitive(PrimitiveType.Sphere, $"AimDot{i}", aimRoot.transform, Vector3.zero, Vector3.one * 0.07f, Mat("M_UiBar"), collider: false);
+                dot.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                dots[i] = dot.transform;
+            }
+            var aimTarget = Primitive(PrimitiveType.Cylinder, "AimTarget", aimRoot.transform, Vector3.zero,
+                new Vector3(0.4f, 0.01f, 0.4f), Mat("M_UiBar"), collider: false);
+            aimTarget.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var catchDisc = Primitive(PrimitiveType.Cylinder, "CatchDisc", aimRoot.transform, new Vector3(0f, 0.015f, 0f),
+                new Vector3(tuning.CatchRadius * 2f, 0.01f, tuning.CatchRadius * 2f), Mat("M_Brass"), collider: false);
+            catchDisc.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            AssignArray(aim, "_dots", dots);
+            Assign(aim, "_target", aimTarget.transform);
+            Assign(aim, "_catchDisc", catchDisc.transform);
+            var blockers = Physics.DefaultRaycastLayers & ~(1 << layer) & ~(1 << LayerMask.NameToLayer(SmallPropLayerName));
+            AssignMask(aim, "_blockers", blockers);
+
             Assign(motor, "_tuning", tuning);
             Assign(motor, "_controller", controller);
             Assign(input, "_actions", actions);
@@ -220,6 +243,7 @@ namespace Kadenz.Editor
             Assign(crew, "_visuals", visuals);
             Assign(crew, "_networkTransform", networkTransform);
             Assign(crew, "_controller", controller);
+            Assign(crew, "_aim", aim);
 
             return SavePrefab(root, PlayerPrefabPath);
         }
@@ -775,6 +799,13 @@ namespace Kadenz.Editor
         {
             var so = new SerializedObject(target);
             so.FindProperty(field).floatValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AssignMask(Object target, string field, int mask)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).intValue = mask;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

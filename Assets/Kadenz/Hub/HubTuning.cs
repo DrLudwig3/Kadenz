@@ -61,6 +61,28 @@ namespace Kadenz.Hub
         [Min(0f)] public float ThrowLift = 2f;
         [Tooltip("Tumble (rad/s) of a thrown can.")]
         [Min(0f)] public float ThrowSpin = 10f;
+        [Tooltip("Move speed factor while the throw button is held (aiming): turn on the spot, creep along.")]
+        [Range(0f, 1f)] public float AimMoveFactor = 0.35f;
+
+        [Header("Thrown cans: hits and catches")]
+        [Tooltip("Knockback speed (m/s) for a player hit by a thrown can (lasts StaggerDuration).")]
+        [Min(0f)] public float ThrowHitImpulse = 6f;
+        [Tooltip("How close (m, on the floor) a flying can must pass a player's centre to hit them.")]
+        [Min(0f)] public float ThrowHitRadius = 0.5f;
+        [Tooltip("How close (m) a flying can must pass to be caught; a bit more than the hit radius.")]
+        [Min(0f)] public float CatchRadius = 0.75f;
+        [Tooltip("Seconds a catch stays open after pressing Throw with empty hands.")]
+        [Min(0f)] public float CatchWindow = 0.4f;
+        [Tooltip("Seconds before a missed catch can be tried again (no button mashing).")]
+        [Min(0f)] public float CatchCooldown = 0.7f;
+        [Tooltip("A thrown can slower than this (m/s) has landed and no longer hits anyone.")]
+        [Min(0f)] public float ThrowMinFlightSpeed = 2f;
+        [Tooltip("Seconds after which a thrown can counts as landed anyway.")]
+        [Min(0.1f)] public float ThrowFlightTimeout = 1.5f;
+        [Tooltip("Seconds after throwing during which the thrower is not hit by their own can.")]
+        [Min(0f)] public float ThrowerGrace = 0.3f;
+
+        [Header("Drinking")]
         [Tooltip("Speed (m/s) the crushed can is tossed away with after drinking.")]
         [Min(0f)] public float TrashTossSpeed = 2.5f;
         [Tooltip("Seconds until the crushed can disappears.")]
@@ -99,6 +121,8 @@ namespace Kadenz.Hub
         public DispenserConfig ToDispenserConfig() => new DispenserConfig(VendingCooldown, MaxCans);
 
         public FallConfig ToFallConfig() => new FallConfig(FallShrinkTime, FallFadeTime, FallBlackHold, RespawnAppearTime);
+
+        public ThrowConfig ToThrowConfig() => new ThrowConfig(CatchWindow, CatchCooldown, ThrowFlightTimeout, ThrowerGrace);
 
         public DashConfig ToDashConfig() => new DashConfig(DashDuration, DashCooldown);
 

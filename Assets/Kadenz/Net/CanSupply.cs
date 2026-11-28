@@ -22,6 +22,7 @@ namespace Kadenz.Net
         private readonly NetworkObject _trashPrefab;
         private readonly HubTuning _tuning;
         private readonly Dispenser _dispenser;
+        private readonly ThrowCatch _throws;
         private readonly LinkedList<CrewCan> _live = new LinkedList<CrewCan>();
         private readonly List<(NetworkObject trash, double despawnAt)> _trash = new List<(NetworkObject, double)>();
 
@@ -32,6 +33,7 @@ namespace Kadenz.Net
             _trashPrefab = trashPrefab;
             _tuning = tuning;
             _dispenser = new Dispenser(tuning.ToDispenserConfig());
+            _throws = new ThrowCatch(tuning.ToThrowConfig());
         }
 
         public int LiveCount
@@ -44,6 +46,7 @@ namespace Kadenz.Net
         }
 
         public int TrashCount => _trash.Count;
+        public int FlyingCount => _throws.FlyingCount;
 
         // ---------- vending ----------
 
@@ -91,8 +94,14 @@ namespace Kadenz.Net
             offset.y = 0f;
             if (offset.magnitude > _tuning.PickupRange + PickupTolerance) return;
 
+            GiveTo(player, can);
+        }
+
+        private void GiveTo(CrewPlayer player, CrewCan can)
+        {
+            _throws.Land(can.NetworkObjectId);
             can.HostSetHolder(player.PlayerId);
-            player.HostSetCarried(canObjectId);
+            player.HostSetCarried(can.NetworkObjectId);
             can.Prop.SetCarried(true, Vector3.zero, Vector3.zero);
         }
 
@@ -110,7 +119,7 @@ namespace Kadenz.Net
         }
 
         /// <summary>Throws the carried can along <paramref name="reportedDirection"/> (the carrier's facing) in a flat arc.</summary>
-        public void Throw(CrewPlayer player, Vector3 reportedHandPosition, Vector3 reportedDirection)
+        public void Throw(CrewPlayer player, Vector3 reportedHandPosition, Vector3 reportedDirection, double now)
         {
             if (!TryGetCarried(player, out var can)) return;
             var position = TrustedHandPosition(player, reportedHandPosition);
@@ -119,8 +128,14 @@ namespace Kadenz.Net
             Release(player, can, position, direction * _tuning.ThrowSpeed + Vector3.up * _tuning.ThrowLift);
 
             // Tumbles end over end, away from the thrower.
-            var body = can.GetComponent<Rigidbody>();
-            if (body != null) body.angularVelocity = Vector3.Cross(Vector3.up, direction) * _tuning.ThrowSpin;
+            can.Prop.Body.angularVelocity = Vector3.Cross(Vector3.up, direction) * _tuning.ThrowSpin;
+            _throws.Launch(can.NetworkObjectId, player.PlayerId, now);
+        }
+
+        /// <summary>The player pressed Throw with empty hands: a can reaching them in the next moment is caught.</summary>
+        public void OpenCatch(CrewPlayer player, double now)
+        {
+            if (!player.IsCarrying) _throws.OpenCatch(player.PlayerId, now);
         }
 
         /// <summary>The carrier was bumped, fell out or left: the can falls where their hand is.</summary>
@@ -168,9 +183,11 @@ namespace Kadenz.Net
 
         // ---------- per frame ----------
 
-        /// <summary>Host: carried cans follow their carrier's hand; old trash disappears.</summary>
-        public void Update(double now)
+        /// <summary>Host: carried cans follow their carrier's hand; flying cans hit or are caught; old trash disappears.</summary>
+        public void Update(IReadOnlyList<CrewPlayer> players, double now)
         {
+            UpdateFlights(players, now);
+
             foreach (var can in _live)
             {
                 if (can == null || !can.IsHeld) continue;
@@ -184,6 +201,57 @@ namespace Kadenz.Net
                 if (trash != null && trash.IsSpawned && now < despawnAt) continue;
                 if (trash != null && trash.IsSpawned) trash.Despawn();
                 _trash.RemoveAt(i);
+            }
+        }
+
+        private void UpdateFlights(IReadOnlyList<CrewPlayer> players, double now)
+        {
+            foreach (var id in _throws.FlyingItems())
+            {
+                if (!TryGetCan(id, out var can) || can.IsHeld)
+                {
+                    _throws.Land(id);
+                    continue;
+                }
+                var body = can.Prop.Body;
+                if (_throws.HasTimedOut(id, now) || body.linearVelocity.magnitude < _tuning.ThrowMinFlightSpeed)
+                {
+                    _throws.Land(id);
+                    continue;
+                }
+                foreach (var player in players)
+                {
+                    if (player == null || !player.IsSpawned || player.IsFalling) continue;
+                    if (TryResolveContact(can, body, player, now)) break;
+                }
+            }
+        }
+
+        // Cans pass through players physically (no climbing on them), so touching is checked here.
+        private bool TryResolveContact(CrewCan can, Rigidbody body, CrewPlayer player, double now)
+        {
+            var offset = body.position - player.Position;
+            var height = offset.y;
+            offset.y = 0f;
+            var handsEmpty = !player.IsCarrying;
+            var reach = handsEmpty && _throws.IsCatching(player.PlayerId, now) ? _tuning.CatchRadius : _tuning.ThrowHitRadius;
+            if (offset.magnitude > reach || height < 0.05f || height > _tuning.PlayerHeight + 0.2f) return false;
+
+            var velocity = body.linearVelocity;
+            switch (_throws.Resolve(can.NetworkObjectId, player.PlayerId, handsEmpty, player.HostIsStaggered(now), now))
+            {
+                case ThrowContact.Catch:
+                    GiveTo(player, can);
+                    return true;
+                case ThrowContact.Hit:
+                    var flat = new Vector3(velocity.x, 0f, velocity.z);
+                    var direction = flat.sqrMagnitude > 0.01f ? flat.normalized : -offset.normalized;
+                    player.SendKnockback(new Knockback(new Vec2(direction.x, direction.z) * _tuning.ThrowHitImpulse, _tuning.StaggerDuration), now);
+                    // Bounces off the player.
+                    body.linearVelocity = new Vector3(-velocity.x * 0.25f, 1.5f, -velocity.z * 0.25f);
+                    return true;
+                default:
+                    return false;
             }
         }
 
@@ -214,6 +282,7 @@ namespace Kadenz.Net
             _live.Clear();
             _trash.Clear();
             _dispenser.Clear();
+            _throws.Clear();
         }
 
         private bool TryGetCan(ulong objectId, out CrewCan can)

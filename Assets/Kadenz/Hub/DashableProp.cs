@@ -38,6 +38,7 @@ namespace Kadenz.Hub
         public bool IsParked { get; private set; }
         public Vector3 Position => _body.position;
         public Vector3 Velocity => _body.linearVelocity;
+        public Rigidbody Body => _body;
 
         private CrewRoom _room;
 

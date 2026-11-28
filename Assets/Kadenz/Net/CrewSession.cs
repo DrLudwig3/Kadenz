@@ -185,7 +185,12 @@ namespace Kadenz.Net
 
         internal void HandleThrow(CrewPlayer player, Vector3 handPosition, Vector3 direction)
         {
-            if (PlayersActive) _cans.Throw(player, handPosition, direction);
+            if (PlayersActive) _cans.Throw(player, handPosition, direction, Time.timeAsDouble);
+        }
+
+        internal void HandleCatch(CrewPlayer player)
+        {
+            if (PlayersActive && !player.IsFalling) _cans.OpenCatch(player, Time.timeAsDouble);
         }
 
         internal void HandleUse(CrewPlayer player)
@@ -262,7 +267,7 @@ namespace Kadenz.Net
                 foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
                 _zoneTracker.Update(_zoneAreas, _positions);
                 _referee.Update(_players, room.Props, Time.timeAsDouble, Time.deltaTime);
-                _cans.Update(Time.timeAsDouble);
+                _cans.Update(_players, Time.timeAsDouble);
                 KeepInsideRoom(room);
             }
 
