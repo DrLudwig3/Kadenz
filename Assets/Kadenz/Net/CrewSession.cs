@@ -235,7 +235,7 @@ namespace Kadenz.Net
             foreach (var prop in _lostProps)
             {
                 if (prop.WhenLost == LostBehaviour.Disappear) _cans.Remove(prop.GetComponent<NetworkObject>());
-                else prop.ResetToHome();
+                else PlaceProp(prop, prop.HomePosition, prop.HomeRotation);
             }
             _pendingRespawns.Clear();
         }
@@ -296,10 +296,12 @@ namespace Kadenz.Net
                         _cans.Remove(prop.GetComponent<NetworkObject>());
                         break;
                     case LostBehaviour.RespawnAtElevator:
-                        prop.PlaceAt(room.RespawnPosition(0) + Vector3.up * 0.8f, Quaternion.identity);
+                        PlaceProp(prop, room.RespawnPosition(0) + Vector3.up * 0.8f, Quaternion.identity);
                         break;
                     case LostBehaviour.RespawnAtOrigin:
-                        prop.Park();
+                        // Far below the room, so it is out of sight while it waits (not frozen in view under the balcony).
+                        prop.Park(prop.Position + Vector3.down * 100f);
+                        SnapProp(prop);
                         _pendingRespawns.Add((prop, now + _tuning.PropRespawnDelay));
                         break;
                 }
@@ -308,9 +310,22 @@ namespace Kadenz.Net
             {
                 var (prop, respawnAt) = _pendingRespawns[i];
                 if (prop != null && now < respawnAt) continue;
-                if (prop != null) prop.ResetToHome();
+                if (prop != null) PlaceProp(prop, prop.HomePosition, prop.HomeRotation);
                 _pendingRespawns.RemoveAt(i);
             }
+        }
+
+        /// <summary>Host: moves a prop instantly on every instance (a network teleport, no visible slide).</summary>
+        private static void PlaceProp(DashableProp prop, Vector3 position, Quaternion rotation)
+        {
+            prop.PlaceAt(position, rotation);
+            SnapProp(prop);
+        }
+
+        private static void SnapProp(DashableProp prop)
+        {
+            if (prop.TryGetComponent(out Unity.Netcode.Components.NetworkTransform networkTransform) && networkTransform.IsSpawned)
+                networkTransform.Teleport(prop.transform.position, prop.transform.rotation, prop.transform.localScale);
         }
 
         private void PublishState()

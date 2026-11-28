@@ -445,7 +445,6 @@ namespace Kadenz.Editor
             AssignArray(room, "_interactables", new Object[] { interactable, vending });
             AssignArray(room, "_props", props);
             Assign(room, "_targetPrompt", BuildPrompt(logic.transform, "Prompt_Target"));
-            Assign(room, "_carryPrompt", BuildPrompt(logic.transform, "Prompt_Carry"));
             Assign(room, "_respawnPoint", respawn);
             Save(scene, CrewRoomScenePath);
         }

@@ -25,7 +25,7 @@ Online co-op prototype (Unity 6.5, URP, Netcode for GameObjects). Slice 0 is the
 | Drop (the carried can) | G | East (B / Circle) |
 | Throw (reserved, unused) | Q | Right shoulder |
 
-Keyboard and gamepad work at the same time and gamepads can be plugged in while playing. Only the focused window gets keyboard input. Button prompts ("[E] Pick up") appear only for you, only when something is in range, and show the button of the device you used last (keyboard key, Xbox or PlayStation button).
+Keyboard and gamepad work at the same time and gamepads can be plugged in while playing. Only the focused window gets keyboard input. Button prompts ("[E] Pick up") appear only for you, only when something is in range, and show the button of the device you used last (keyboard key, Xbox or PlayStation button). While you carry something, the bottom left of the screen shows what is in your hand and the buttons to drink or drop it.
 
 ### What to look at
 
@@ -80,7 +80,7 @@ Architecture in one paragraph: the host runs the Core rules (`RoleSlots`, `HubFl
 - Greybox meshes are named `SM_*` and sit under `Greybox` in `Hub_CrewRoom`; replace them freely (keep colliders on walls/props).
 - Anchors: `Anchor_Zone_Engineer`, `Anchor_Zone_Pilot`, `Anchor_Interact_MapTable`, `Anchor_Interact_VendingMachine` (plus its `DispensePoint`), `Anchor_Respawn_Elevator`; spawn points `Spawn_01..04`.
 - Stools live under `Props` as `Prop_Stool_*` (network object + rigidbody + `DashableProp` on the root, collider and `Visual` as children). The visible walls are low; invisible `Bound_*` colliders (3 m high plus a lid) keep players and props inside. The north bound has a gap onto the balcony on purpose.
-- A carried can sits on `PF_CrewPlayer/Visual/Wobble/HoldPoint`. Interactables get their prompt from `Interactable._promptText`/`_promptPoint` (empty text = no prompt, e.g. the map table). The two prompt objects `Prompt_Target`/`Prompt_Carry` live under `CrewRoom`.
+- A carried can sits on `PF_CrewPlayer/Visual/Wobble/HoldPoint`. Interactables get their prompt from `Interactable._promptText`/`_promptPoint` (empty text = no prompt, e.g. the map table). The prompt object `Prompt_Target` lives under `CrewRoom`; what you carry and its buttons are in the HUD (bottom left, `CrewHud`).
 - Cans (`PF_Can`) and trash (`PF_Trash`) are spawned at runtime on the `SmallProp` layer, which does not collide with `Player` (cans are below the step height; players would climb them). Swap the can look under `PF_Can/Visual`. Gameplay reads these, so keep the names and positions meaningful.
 - The zone area is a `ZoneSize` square around the `Zone_*` object, not its mesh; move the `Zone_*` object to move the zone.
 - No binary assets are committed yet (Git LFS is not set up). Set up LFS before the first FBX/PNG/audio commit.

@@ -79,6 +79,19 @@ namespace Kadenz.Net
         public ulong CarriedObjectId => _carried.Value;
         public Transform HoldPoint => _visuals.HoldPoint;
 
+        /// <summary>Name of the carried item for the HUD, or null when the hands are empty.</summary>
+        public string CarriedItemName
+        {
+            get
+            {
+                if (!IsCarrying || !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_carried.Value, out var item)) return null;
+                return item.TryGetComponent(out Can can) ? can.DisplayName : item.name;
+            }
+        }
+
+        /// <summary>Owner: the button for <paramref name="actionName"/> on the device used last.</summary>
+        public string ButtonLabel(string actionName) => _input.ButtonLabel(actionName);
+
         /// <summary>Black screen overlay 0..1 while the local player falls out (owner only).</summary>
         public float FadeAlpha { get; private set; }
 
@@ -268,15 +281,6 @@ namespace Kadenz.Net
             else if (interactable != null) room.TargetPrompt.Show(interactable.PromptPosition, $"[{interactLabel}] {interactable.PromptText}");
             else room.TargetPrompt.Hide();
 
-            if (IsCarrying)
-            {
-                var use = _input.ButtonLabel(PlayerInputReader.UseAction);
-                var drop = _input.ButtonLabel(PlayerInputReader.DropAction);
-                // Just in front of the feet (towards the fixed camera), clear of the name tag above the head.
-                room.CarryPrompt.Show(position + new Vector3(0f, 0.05f, -0.75f), $"[{use}] Drink   [{drop}] Drop");
-            }
-            else room.CarryPrompt.Hide();
-
             if (_input.InteractPressed)
             {
                 if (can != null) RequestPickUpRpc(can.NetworkObjectId);
@@ -314,7 +318,6 @@ namespace Kadenz.Net
             var room = CrewRoom.Active;
             if (room == null) return;
             room.TargetPrompt.Hide();
-            room.CarryPrompt.Hide();
         }
 
         // ---------- host side ----------

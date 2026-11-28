@@ -79,7 +79,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1973863211
+  GlobalObjectIdHash: 2170050146
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -188,6 +188,7 @@ MonoBehaviour:
   _prop: {fileID: 8561709801232707337}
   _visual: {fileID: 47384803356904354}
   _collider: {fileID: 991466753362198498}
+  _displayName: Can
 --- !u!114 &4488960209418457462
 MonoBehaviour:
   m_ObjectHideFlags: 0

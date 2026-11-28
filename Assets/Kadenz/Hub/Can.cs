@@ -13,10 +13,13 @@ namespace Kadenz.Hub
         [SerializeField] private DashableProp _prop;
         [SerializeField] private Transform _visual;
         [SerializeField] private Collider _collider;
+        [Tooltip("Shown in the HUD while carried.")]
+        [SerializeField] private string _displayName = "Can";
 
         private Transform _holdPoint;
 
         public DashableProp Prop => _prop;
+        public string DisplayName => _displayName;
         public bool IsHeld => _holdPoint != null;
 
         private void OnEnable()

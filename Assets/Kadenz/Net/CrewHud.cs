@@ -12,6 +12,8 @@ namespace Kadenz.Net
 
         private GUIStyle _big;
         private GUIStyle _small;
+        private GUIStyle _handsTitle;
+        private GUIStyle _handsButtons;
 
         private void Update()
         {
@@ -49,6 +51,21 @@ namespace Kadenz.Net
             var summary = $"Engineer: {NameOf(session.OccupantOf(Role.Engineer))}    Pilot: {NameOf(session.OccupantOf(Role.Pilot))}";
             if (local != null) summary = $"You are {local.DisplayName}    " + summary;
             GUI.Label(new Rect(0, Screen.height - 40, Screen.width, 30), summary, _small);
+
+            if (local != null) DrawHands(local);
+        }
+
+        /// <summary>Bottom left: what the local player carries and the buttons to use or drop it.</summary>
+        private void DrawHands(CrewPlayer local)
+        {
+            var item = local.CarriedItemName;
+            if (item == null || local.IsFalling) return;
+            var use = local.ButtonLabel(PlayerInputReader.UseAction);
+            var drop = local.ButtonLabel(PlayerInputReader.DropAction);
+            var box = new Rect(16, Screen.height - 120, 240, 74);
+            GUI.Box(box, GUIContent.none);
+            GUI.Label(new Rect(box.x + 12, box.y + 8, box.width - 24, 28), $"In hand: {item}", _handsTitle);
+            GUI.Label(new Rect(box.x + 12, box.y + 40, box.width - 24, 26), $"[{use}] Drink     [{drop}] Drop", _handsButtons);
         }
 
         /// <summary>Black overlay while the local player falls out and respawns.</summary>
@@ -80,6 +97,10 @@ namespace Kadenz.Net
             _big.normal.textColor = Color.white;
             _small = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
             _small.normal.textColor = Color.white;
+            _handsTitle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            _handsTitle.normal.textColor = Color.white;
+            _handsButtons = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleLeft };
+            _handsButtons.normal.textColor = new Color(1f, 0.95f, 0.7f);
         }
     }
 }

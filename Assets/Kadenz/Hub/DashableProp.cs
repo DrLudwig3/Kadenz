@@ -98,13 +98,18 @@ namespace Kadenz.Hub
         /// <summary>Host: puts the prop back where the scene placed it.</summary>
         public void ResetToHome() => PlaceAt(_homePosition, _homeRotation);
 
-        /// <summary>Host: freezes a lost prop where it is until it respawns.</summary>
-        public void Park()
+        public Vector3 HomePosition => _homePosition;
+        public Quaternion HomeRotation => _homeRotation;
+
+        /// <summary>Host: freezes a lost prop at <paramref name="parkPosition"/> (far out of sight) until it respawns.</summary>
+        public void Park(Vector3 parkPosition)
         {
             if (_body.isKinematic) return;
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
             _body.isKinematic = true;
+            _body.position = parkPosition;
+            transform.position = parkPosition;
             IsParked = true;
         }
 
