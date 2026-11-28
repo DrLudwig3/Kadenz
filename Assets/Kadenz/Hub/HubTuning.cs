@@ -40,6 +40,14 @@ namespace Kadenz.Hub
         [Tooltip("Acceleration (m/s²) on a prop while someone walks into it.")]
         [Min(0f)] public float PropWalkPush = 14f;
 
+        [Header("Vending machine")]
+        [Tooltip("Minimum time (s) between two cans.")]
+        [Min(0f)] public float VendingCooldown = 0.6f;
+        [Tooltip("Most cans in the room at once; the oldest disappears when a new one comes out.")]
+        [Min(1)] public int MaxCans = 12;
+        [Tooltip("Speed (m/s) a can is pushed out of the machine with.")]
+        [Min(0f)] public float CanEjectSpeed = 2.5f;
+
         [Header("Falling out (respawn at the elevator)")]
         [Tooltip("Height (m) below the floor at which a player counts as fallen out.")]
         [Min(0f)] public float FallDepth = 0.6f;
@@ -67,6 +75,8 @@ namespace Kadenz.Hub
         [Min(0f)] public float InteractRange = 1.6f;
 
         public BumpConfig ToPropHitConfig() => new BumpConfig(PropDashSpeed, 0f, PropHitRadius);
+
+        public DispenserConfig ToDispenserConfig() => new DispenserConfig(VendingCooldown, MaxCans);
 
         public FallConfig ToFallConfig() => new FallConfig(FallShrinkTime, FallFadeTime, FallBlackHold, RespawnAppearTime);
 

@@ -12,11 +12,14 @@ namespace Kadenz.Hub
         [SerializeField] private Rigidbody _body;
         [Tooltip("Horizontal radius of the prop (m).")]
         [SerializeField] private float _radius = 0.25f;
+        [Tooltip("Put back at its start position when lost (stools). Off for spawned props (cans), which are removed instead.")]
+        [SerializeField] private bool _returnsHome = true;
 
         private Vector3 _homePosition;
         private Quaternion _homeRotation;
 
         public float Radius => _radius;
+        public bool ReturnsHome => _returnsHome;
         public Vector3 Position => _body.position;
         public Vector3 Velocity => _body.linearVelocity;
 

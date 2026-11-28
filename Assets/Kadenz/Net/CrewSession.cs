@@ -17,6 +17,7 @@ namespace Kadenz.Net
         public const ulong NoPlayer = ulong.MaxValue;
 
         [SerializeField] private HubTuning _tuning;
+        [SerializeField] private NetworkObject _canPrefab;
 
         private readonly NetworkVariable<FlowState> _state = new NetworkVariable<FlowState>(FlowState.Idle);
         private readonly NetworkVariable<float> _countdown = new NetworkVariable<float>(-1f);
@@ -35,6 +36,8 @@ namespace Kadenz.Net
         private HubFlow _flow;
         private ZoneTracker _zoneTracker;
         private BumpReferee _referee;
+        private CanSupply _cans;
+        private readonly List<DashableProp> _lostProps = new List<DashableProp>();
         private string _pendingScene;
 
         // After the host places a player, their old position is still replicated until the owner has
@@ -75,6 +78,7 @@ namespace Kadenz.Net
         // Exposed for tests.
         internal RoleSlots Slots => _slots;
         internal HubFlow Flow => _flow;
+        internal int LiveCans => _cans?.LiveCount ?? 0;
 
         /// <summary>Tests only: use other tuning (e.g. a longer countdown). Must be called before spawning.</summary>
         internal void SetTuningForTests(HubTuning tuning) => _tuning = tuning;
@@ -89,6 +93,7 @@ namespace Kadenz.Net
             _flow = new HubFlow(_slots, _tuning.ToFlowConfig());
             _zoneTracker = new ZoneTracker(_slots);
             _referee = new BumpReferee(_tuning);
+            _cans = new CanSupply(NetworkManager, _canPrefab, _tuning);
             _flow.StateChanged += OnFlowStateChanged;
             NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
 
@@ -156,7 +161,9 @@ namespace Kadenz.Net
         {
             var room = CrewRoom.Active;
             if (!PlayersActive || room == null || !room.TryGetInteractable(interactionId, out var target)) return;
-            if (target.IsInRange(player.transform.position, _tuning.InteractRange)) target.HandleInteractOnHost(player.PlayerId);
+            if (!target.IsInRange(player.transform.position, _tuning.InteractRange)) return;
+            if (target is VendingMachine machine) _cans.Dispense(machine, Time.timeAsDouble);
+            else target.HandleInteractOnHost(player.PlayerId);
         }
 
         internal void RequestReturn(CrewPlayer player)
@@ -203,9 +210,16 @@ namespace Kadenz.Net
                 _pendingPlacements[player.PlayerId] = (respawn, Time.time + PlacementTimeout);
                 player.SendFallOut(respawn, room.RespawnYaw);
             }
+            _lostProps.Clear();
             foreach (var prop in room.Props)
             {
-                if (room.HasFallenOut(prop.Position, _tuning.FallDepth * 4f)) prop.ResetToHome();
+                if (room.HasFallenOut(prop.Position, _tuning.FallDepth * 4f)) _lostProps.Add(prop);
+            }
+            // Despawning a can changes the room's prop list, so act after the loop.
+            foreach (var prop in _lostProps)
+            {
+                if (prop.ReturnsHome) prop.ResetToHome();
+                else _cans.Remove(prop.GetComponent<NetworkObject>());
             }
         }
 
@@ -229,6 +243,7 @@ namespace Kadenz.Net
 
         private void RequestScene(string sceneName)
         {
+            _cans.Clear();
             _crewRoomReady.Value = false;
             _pendingScene = sceneName;
             TryLoadPendingScene();
@@ -252,6 +267,7 @@ namespace Kadenz.Net
         /// <summary>Host: everyone has the crew room loaded. Tests call this after loading the scene themselves.</summary>
         internal void OnCrewRoomLoaded()
         {
+            _cans.Clear();
             _zoneTracker.Reset();
             _referee.Reset();
             _flow.OnHubLoaded();

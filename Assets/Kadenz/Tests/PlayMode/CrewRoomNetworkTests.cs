@@ -24,10 +24,13 @@ namespace Kadenz.Tests.PlayMode
     {
         private const string PlayerPrefabPath = "Assets/Kadenz/Prefabs/PF_CrewPlayer.prefab";
         private const string SessionPrefabPath = "Assets/Kadenz/Prefabs/PF_CrewSession.prefab";
+        private const string CanPrefabPath = "Assets/Kadenz/Prefabs/PF_Can.prefab";
+        private const int TestMaxCans = 3;
         private const string TuningPath = "Assets/Kadenz/Settings/HubTuning.asset";
 
         private GameObject _playerPrefab;
         private GameObject _sessionPrefab;
+        private GameObject _canPrefab;
         private HubTuning _tuning;
         private CrewSession _serverSession;
 
@@ -37,9 +40,13 @@ namespace Kadenz.Tests.PlayMode
         {
             _playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
             _sessionPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SessionPrefabPath);
+            _canPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CanPrefabPath);
             // A long countdown keeps the flow in Counting while the tests look at it (no mission scene load).
             _tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<HubTuning>(TuningPath));
             _tuning.CountdownSeconds = 60f;
+            // No cooldown and a small cap, so the vending test can hit the cap quickly.
+            _tuning.VendingCooldown = 0f;
+            _tuning.MaxCans = TestMaxCans;
         }
 
         protected override void OnOneTimeTearDown()
@@ -57,6 +64,7 @@ namespace Kadenz.Tests.PlayMode
                 networkManager.NetworkConfig.PlayerPrefab = _playerPrefab;
                 networkManager.AddNetworkPrefab(_playerPrefab);
                 networkManager.AddNetworkPrefab(_sessionPrefab);
+                networkManager.AddNetworkPrefab(_canPrefab);
             }
         }
 
@@ -217,6 +225,44 @@ namespace Kadenz.Tests.PlayMode
 
             var area = CrewRoom.Active.ZoneFor(Role.Pilot).Area;
             Assert.That(area.Contains(ServerCopyOf(target).FloorPosition), Is.False);
+        }
+
+        private static int CansSeenBy(NetworkManager networkManager)
+        {
+            var count = 0;
+            foreach (var spawned in networkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.GetComponent<Can>() != null) count++;
+            }
+            return count;
+        }
+
+        [UnityTest]
+        public IEnumerator VendingMachine_DispensesCan_SeenByClients_AndCapped()
+        {
+            var user = ServerCopyOf(ClientId(0));
+            CrewRoom.Active.TryGetInteractable("vending_machine", out var machine);
+            Assert.That(machine, Is.Not.Null, "crew room has no vending machine");
+            user.SendTeleport(machine.AnchorPosition, 90f);
+            yield return WaitForConditionOrTimeOut(() => (user.transform.position - machine.AnchorPosition).magnitude < 0.3f);
+            AssertOnTimeout("user did not reach the vending machine");
+
+            _serverSession.HandleInteract(user, "vending_machine");
+            yield return WaitForConditionOrTimeOut(() =>
+                System.Array.TrueForAll(m_ClientNetworkManagers, nm => CansSeenBy(nm) == 1));
+            AssertOnTimeout("clients did not see the dispensed can");
+
+            for (var i = 0; i < TestMaxCans + 3; i++)
+            {
+                _serverSession.HandleInteract(user, "vending_machine");
+                Assert.That(_serverSession.LiveCans, Is.LessThanOrEqualTo(TestMaxCans));
+                yield return null;
+            }
+            Assert.That(_serverSession.LiveCans, Is.EqualTo(TestMaxCans));
+            yield return WaitForConditionOrTimeOut(() =>
+                CansSeenBy(m_ServerNetworkManager) == TestMaxCans
+                && System.Array.TrueForAll(m_ClientNetworkManagers, nm => CansSeenBy(nm) == TestMaxCans));
+            AssertOnTimeout($"can cap not respected on every instance (host sees {CansSeenBy(m_ServerNetworkManager)})");
         }
 
         [UnityTest]

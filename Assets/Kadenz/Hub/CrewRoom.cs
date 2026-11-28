@@ -24,7 +24,29 @@ namespace Kadenz.Hub
 
         public IReadOnlyList<RoleZone> Zones => _zones;
         public int SpawnPointCount => _spawnPoints.Length;
-        public IReadOnlyList<DashableProp> Props => _props;
+        /// <summary>Loose props right now: the scene's stools plus spawned cans.</summary>
+        public IReadOnlyList<DashableProp> Props => _liveProps;
+
+        private readonly List<DashableProp> _liveProps = new List<DashableProp>();
+
+        public void RegisterProp(DashableProp prop)
+        {
+            if (prop != null && !_liveProps.Contains(prop)) _liveProps.Add(prop);
+        }
+
+        public void UnregisterProp(DashableProp prop) => _liveProps.Remove(prop);
+
+        /// <summary>A can appeared at <paramref name="position"/>: the machine it came out of shakes.</summary>
+        public void NotifyDispensed(Vector3 position)
+        {
+            const float range = 0.6f;
+            foreach (var candidate in _interactables)
+            {
+                if (candidate is VendingMachine machine && machine.DispensePoint != null
+                    && (machine.DispensePoint.position - position).sqrMagnitude < range * range)
+                    machine.PlayDispenseJolt();
+            }
+        }
 
         /// <summary>
         /// True when <paramref name="position"/> has fallen out: more than <paramref name="fallDepth"/> below the
@@ -89,6 +111,11 @@ namespace Kadenz.Hub
                 }
             }
             return best;
+        }
+
+        private void Awake()
+        {
+            foreach (var prop in _props) RegisterProp(prop);
         }
 
         private void OnEnable() => Active = this;

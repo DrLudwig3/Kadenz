@@ -44,6 +44,12 @@ Inputs came from a virtual gamepad on each side; the client build was driven thr
 
 Self-tested: dashes into all walls/corners and over a stool no longer leave the room; dash into a stool kicks it (host and client poses identical); dash off the balcony → back at the elevator after ~1.3 s; new EditMode `FallSequenceTests` and PlayMode `FallingOffBalcony_RespawnsAtElevator_SeenByOtherClient`.
 
+## Vending machine (2026-11-28, requested after feedback round 1)
+
+Red vending machine on the east wall (north of the lift). Interact (E / X) in front of it drops a can out of the slot. Endless supply with a 0.6 s cooldown and at most 12 live cans (the oldest is despawned). Cans are host-simulated loose props like the stools (`DashableProp` + NGO `NetworkRigidbody`), spawned at runtime (`PF_Can`, `CanSupply` in `CrewSession`). They sit on a new `SmallProp` layer that ignores `Player`. Cans that fall off the balcony are despawned (stools reset instead). Rules: `Core/Dispenser` (EditMode `DispenserTests`). Pick up / drink / throw are not built yet; the `Can` component is where they go.
+
+Self-tested: host and client each get a can (the can pose is identical on host and client); a dash kicks a can; the cap holds on all instances (PlayMode `VendingMachine_DispensesCan_SeenByClients_AndCapped`); a can kicked off the balcony is removed.
+
 ## How Claude drives the Editor
 
 - `unity` CLI (>= 1.1.0) + `com.unity.pipeline`. Always run from the repo root or pass `--project-path`.
@@ -65,6 +71,7 @@ Self-tested: dashes into all walls/corners and over a stool no longer leave the 
 - A player who waits inside an already occupied zone takes it over when the occupant leaves (entry order).
 - If the crew pair changes during the countdown, the countdown restarts for the new pair.
 - A staggered player cannot be bumped again until the stagger ends (no stun-lock). Only targets ahead of the dash are hit. Knockback direction = normalised sum of dash direction and contact direction. Knockback speed decays linearly to 0 over the stagger (default 9 m/s × 0.5 s = 2.25 m).
+- The vending machine itself does nothing but spawn cans: the host spawns, despawns and simulates them. Cans are left behind when the crew launches (the scene reloads).
 - Only the local player sees their dash-ready dot (others' readiness is not replicated).
 - Props (stools) are physics objects simulated on the host only; the host decides stool hits the same way as bumps. Stools that fall out go back to their start position.
 - Falling out is decided by the host (player centre more than `FallDepth` below the room floor, or far outside the room). The fade to black is shown only to the player who fell; everyone else sees the shrink and the pop at the elevator. No air control while airborne.
@@ -90,8 +97,8 @@ Self-tested: dashes into all walls/corners and over a stool no longer leave the 
 
 ## Test status (last run)
 
-- EditMode: 64/64 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 6/6 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
+- EditMode: 69/69 passed (`Kadenz.Tests.EditMode`).
+- PlayMode: 7/7 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked

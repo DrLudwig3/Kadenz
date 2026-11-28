@@ -24,6 +24,7 @@ namespace Kadenz.Editor
     public static class ContentBuilder
     {
         public const string PlayerLayerName = "Player";
+        public const string SmallPropLayerName = "SmallProp";
 
         private const string Root = ProjectAssets.Root;
         private const string MaterialDir = Root + "/Materials";
@@ -32,6 +33,7 @@ namespace Kadenz.Editor
 
         public const string PlayerPrefabPath = PrefabDir + "/PF_CrewPlayer.prefab";
         public const string SessionPrefabPath = PrefabDir + "/PF_CrewSession.prefab";
+        public const string CanPrefabPath = PrefabDir + "/PF_Can.prefab";
         public const string NetworkManagerPrefabPath = PrefabDir + "/PF_NetworkManager.prefab";
         public const string BootScenePath = SceneDir + "/" + SceneNames.Boot + ".unity";
         public const string CrewRoomScenePath = SceneDir + "/" + SceneNames.CrewRoom + ".unity";
@@ -46,8 +48,9 @@ namespace Kadenz.Editor
             EnsurePlayerLayer();
             BuildMaterials();
             var player = BuildPlayerPrefab();
-            var session = BuildSessionPrefab();
-            var networkManager = BuildNetworkManagerPrefab(player, session);
+            var can = BuildCanPrefab();
+            var session = BuildSessionPrefab(can);
+            var networkManager = BuildNetworkManagerPrefab(player, session, can);
             BuildBootScene(networkManager);
             BuildCrewRoomScene();
             BuildMissionScene();
@@ -62,20 +65,30 @@ namespace Kadenz.Editor
 
         public static int EnsurePlayerLayer()
         {
+            var player = EnsureLayer(PlayerLayerName);
+            var smallProp = EnsureLayer(SmallPropLayerName);
+
+            // Players walk through each other's colliders; soft push and bumps are handled in code.
+            Physics.IgnoreLayerCollision(player, player, true);
+            // Small props (cans) are below the step height: players would climb them, so they pass through
+            // them and the host pushes/kicks the props in code instead.
+            Physics.IgnoreLayerCollision(player, smallProp, true);
+            return player;
+        }
+
+        private static int EnsureLayer(string layerName)
+        {
             var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
             var layers = tagManager.FindProperty("layers");
             var index = -1;
             for (var i = 8; i < layers.arraySize; i++)
             {
                 var value = layers.GetArrayElementAtIndex(i).stringValue;
-                if (value == PlayerLayerName) { index = i; break; }
+                if (value == layerName) { index = i; break; }
                 if (index < 0 && string.IsNullOrEmpty(value)) index = i;
             }
-            layers.GetArrayElementAtIndex(index).stringValue = PlayerLayerName;
+            layers.GetArrayElementAtIndex(index).stringValue = layerName;
             tagManager.ApplyModifiedPropertiesWithoutUndo();
-
-            // Players walk through each other's colliders; soft push and bumps are handled in code.
-            Physics.IgnoreLayerCollision(index, index, true);
             return index;
         }
 
@@ -92,6 +105,9 @@ namespace Kadenz.Editor
             Material(lit, "M_Player", Color.white);
             Material(lit, "M_Zone", Color.white);
             Material(lit, "M_UiBar", Color.white);
+            Material(lit, "M_Vending", new Color(0.55f, 0.13f, 0.10f));
+            Material(lit, "M_Dark", new Color(0.12f, 0.10f, 0.09f));
+            Material(lit, "M_Can", new Color(0.20f, 0.65f, 0.70f));
             var trail = Material(unlit, "M_Trail", Color.white);
             trail.SetFloat("_Surface", 1f); // transparent
             trail.SetFloat("_Blend", 0f);
@@ -202,16 +218,62 @@ namespace Kadenz.Editor
             return SavePrefab(root, PlayerPrefabPath);
         }
 
-        private static GameObject BuildSessionPrefab()
+        /// <summary>A drink can from the vending machine: host-simulated loose prop, spawned at runtime.</summary>
+        private static GameObject BuildCanPrefab()
+        {
+            const float radius = 0.09f;
+            const float height = 0.28f;
+            var layer = LayerMask.NameToLayer(SmallPropLayerName);
+            var root = new GameObject("PF_Can") { layer = layer };
+            var body = root.AddComponent<Rigidbody>();
+            body.mass = 0.3f;
+            body.linearDamping = 0.3f;
+            body.angularDamping = 0.3f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            root.AddComponent<NetworkObject>();
+            var networkTransform = root.AddComponent<NetworkTransform>();
+            networkTransform.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            networkTransform.SyncScaleX = false;
+            networkTransform.SyncScaleY = false;
+            networkTransform.SyncScaleZ = false;
+            networkTransform.Interpolate = true;
+            root.AddComponent<NetworkRigidbody>();
+            var prop = root.AddComponent<DashableProp>();
+            var can = root.AddComponent<Can>();
+
+            var colliderObject = Child("Collider", root.transform, new Vector3(0f, height * 0.5f, 0f));
+            colliderObject.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f);
+            var meshCollider = colliderObject.AddComponent<MeshCollider>();
+            var template = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            meshCollider.sharedMesh = template.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(template);
+            meshCollider.convex = true;
+
+            var visual = Child("Visual", root.transform, Vector3.zero);
+            Primitive(PrimitiveType.Cylinder, "SM_Can", visual.transform, new Vector3(0f, height * 0.5f, 0f),
+                new Vector3(radius * 2f, height * 0.5f, radius * 2f), Mat("M_Can"), collider: false);
+            Primitive(PrimitiveType.Cylinder, "SM_CanLid", visual.transform, new Vector3(0f, height + 0.005f, 0f),
+                new Vector3(radius * 1.7f, 0.006f, radius * 1.7f), Mat("M_Brass"), collider: false);
+
+            Assign(prop, "_body", body);
+            AssignFloat(prop, "_radius", radius);
+            AssignBool(prop, "_returnsHome", false);
+            Assign(can, "_prop", prop);
+            return SavePrefab(root, CanPrefabPath);
+        }
+
+        private static GameObject BuildSessionPrefab(GameObject can)
         {
             var root = new GameObject("PF_CrewSession");
             root.AddComponent<NetworkObject>();
             var session = root.AddComponent<CrewSession>();
             Assign(session, "_tuning", ProjectAssets.EnsureTuning());
+            Assign(session, "_canPrefab", can.GetComponent<NetworkObject>());
             return SavePrefab(root, SessionPrefabPath);
         }
 
-        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session)
+        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can)
         {
             var root = new GameObject("PF_NetworkManager");
             var networkManager = root.AddComponent<NetworkManager>();
@@ -228,7 +290,7 @@ namespace Kadenz.Editor
                 ConnectionApproval = true,
                 TickRate = 60,
             };
-            var prefabs = EnsurePrefabList(player, session);
+            var prefabs = EnsurePrefabList(player, session, can);
             networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
 
             Assign(connection, "_networkManager", networkManager);
@@ -317,6 +379,7 @@ namespace Kadenz.Editor
             Assign(interactable, "_anchor", mapAnchor.transform);
 
             var respawn = BuildElevator(logic.transform, new Vector3(-5f, 0f, -3.05f));
+            var vending = BuildVendingMachine(logic.transform, new Vector3(5.6f, 0f, 2.4f));
 
             var engineer = BuildZone(logic.transform, Role.Engineer, new Vector3(-3.9f, 0f, 0f), tuning);
             var pilot = BuildZone(logic.transform, Role.Pilot, new Vector3(3.6f, 0f, 0f), tuning);
@@ -338,7 +401,7 @@ namespace Kadenz.Editor
 
             AssignArray(room, "_zones", new Object[] { engineer, pilot });
             AssignArray(room, "_spawnPoints", spawns.Cast<Object>().ToArray());
-            AssignArray(room, "_interactables", new Object[] { interactable });
+            AssignArray(room, "_interactables", new Object[] { interactable, vending });
             AssignArray(room, "_props", props);
             Assign(room, "_respawnPoint", respawn);
             Save(scene, CrewRoomScenePath);
@@ -377,6 +440,41 @@ namespace Kadenz.Editor
             // Struts under the deck so it reads as hanging off the hull.
             Primitive(PrimitiveType.Cube, "SM_BalconyStrut_W", balcony, new Vector3(2.3f, -0.7f, 4.8f), new Vector3(0.15f, 1.2f, 0.15f), Mat("M_Brass"), collider: false);
             Primitive(PrimitiveType.Cube, "SM_BalconyStrut_E", balcony, new Vector3(4.7f, -0.7f, 4.8f), new Vector3(0.15f, 1.2f, 0.15f), Mat("M_Brass"), collider: false);
+        }
+
+        /// <summary>Vending machine against the east wall, facing into the room (-x). Hands out cans.</summary>
+        private static VendingMachine BuildVendingMachine(Transform parent, Vector3 floorCenter)
+        {
+            const float depth = 0.6f;
+            const float height = 1.7f;
+            const float width = 0.9f;
+            var root = Child("VendingMachine", parent, floorCenter);
+            var blocker = root.AddComponent<BoxCollider>();
+            blocker.center = new Vector3(0f, height * 0.5f, 0f);
+            blocker.size = new Vector3(depth, height, width);
+
+            var front = floorCenter.x - depth * 0.5f;
+            var visual = Child("Visual", root.transform, floorCenter);
+            Primitive(PrimitiveType.Cube, "SM_VendingBody", visual.transform, floorCenter + new Vector3(0f, height * 0.5f, 0f),
+                new Vector3(depth, height, width), Mat("M_Vending"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_VendingWindow", visual.transform, new Vector3(front - 0.01f, 1.1f, floorCenter.z - 0.08f),
+                new Vector3(0.02f, 0.8f, 0.6f), Mat("M_Dark"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_VendingButton", visual.transform, new Vector3(front - 0.02f, 1.1f, floorCenter.z + 0.32f),
+                new Vector3(0.03f, 0.12f, 0.1f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_VendingSlot", visual.transform, new Vector3(front - 0.01f, 0.3f, floorCenter.z),
+                new Vector3(0.02f, 0.2f, 0.5f), Mat("M_Dark"), collider: false);
+            Label("Label", visual.transform, floorCenter + new Vector3(0f, height + 0.15f, 0f), 0.06f).text = "Vending (E)";
+
+            var anchor = Child("Anchor_Interact_VendingMachine", root.transform, new Vector3(front - 0.55f, 0f, floorCenter.z));
+            var dispense = Child("DispensePoint", root.transform, new Vector3(front - 0.12f, 0.2f, floorCenter.z));
+            dispense.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+
+            var machine = root.AddComponent<VendingMachine>();
+            Assign(machine, "_interactionId", "vending_machine");
+            Assign(machine, "_anchor", anchor.transform);
+            Assign(machine, "_dispensePoint", dispense.transform);
+            Assign(machine, "_visual", visual.transform);
+            return machine;
         }
 
         /// <summary>The elevator players come back in after falling out. Returns the respawn anchor.</summary>
@@ -620,6 +718,13 @@ namespace Kadenz.Editor
         {
             var so = new SerializedObject(target);
             so.FindProperty(field).floatValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AssignBool(Object target, string field, bool value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).boolValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

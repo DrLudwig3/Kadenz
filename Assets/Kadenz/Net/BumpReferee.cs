@@ -57,13 +57,12 @@ namespace Kadenz.Net
 
         private void KickProps(CrewPlayer dasher, Vec2 previous, Vec2 current, IReadOnlyList<DashableProp> props)
         {
-            for (var i = 0; i < props.Count; i++)
+            foreach (var prop in props)
             {
-                var prop = props[i];
                 if (!BumpResolver.TryResolveSwept(
                         previous, current, dasher.HostDashDirection, Floor(prop.Position), false, _propConfig, out var result))
                     continue;
-                if (!dasher.HostRegisterPropHit(i)) continue;
+                if (!dasher.HostRegisterPropHit(prop)) continue;
                 prop.Hit(new Vector3(result.Direction.X, 0f, result.Direction.Z), _tuning);
             }
         }

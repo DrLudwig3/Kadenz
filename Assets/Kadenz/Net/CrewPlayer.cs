@@ -38,7 +38,7 @@ namespace Kadenz.Net
         private readonly NetworkVariable<bool> _falling =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
-        private readonly HashSet<int> _hostPropHitsThisDash = new HashSet<int>();
+        private readonly HashSet<DashableProp> _hostPropHitsThisDash = new HashSet<DashableProp>();
         private readonly HashSet<ulong> _hostHitsThisDash = new HashSet<ulong>();
         private DashState _ownerDash;
         private DashState _hostDash;
@@ -246,7 +246,7 @@ namespace Kadenz.Net
         internal Vec2 HostDashDirection => _hostDashDirection;
         internal bool HostIsStaggered(double now) => now < _hostStaggerUntil || _staggered.Value;
         internal bool HostRegisterHit(ulong targetId) => _hostHitsThisDash.Add(targetId);
-        internal bool HostRegisterPropHit(int propIndex) => _hostPropHitsThisDash.Add(propIndex);
+        internal bool HostRegisterPropHit(DashableProp prop) => _hostPropHitsThisDash.Add(prop);
 
         internal void SetSlot(int slot) => _slot.Value = slot;
 
