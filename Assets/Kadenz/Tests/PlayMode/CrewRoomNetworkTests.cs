@@ -25,12 +25,14 @@ namespace Kadenz.Tests.PlayMode
         private const string PlayerPrefabPath = "Assets/Kadenz/Prefabs/PF_CrewPlayer.prefab";
         private const string SessionPrefabPath = "Assets/Kadenz/Prefabs/PF_CrewSession.prefab";
         private const string CanPrefabPath = "Assets/Kadenz/Prefabs/PF_Can.prefab";
+        private const string TrashPrefabPath = "Assets/Kadenz/Prefabs/PF_Trash.prefab";
         private const int TestMaxCans = 3;
         private const string TuningPath = "Assets/Kadenz/Settings/HubTuning.asset";
 
         private GameObject _playerPrefab;
         private GameObject _sessionPrefab;
         private GameObject _canPrefab;
+        private GameObject _trashPrefab;
         private HubTuning _tuning;
         private CrewSession _serverSession;
 
@@ -41,6 +43,7 @@ namespace Kadenz.Tests.PlayMode
             _playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
             _sessionPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SessionPrefabPath);
             _canPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CanPrefabPath);
+            _trashPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TrashPrefabPath);
             // A long countdown keeps the flow in Counting while the tests look at it (no mission scene load).
             _tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<HubTuning>(TuningPath));
             _tuning.CountdownSeconds = 60f;
@@ -65,6 +68,7 @@ namespace Kadenz.Tests.PlayMode
                 networkManager.AddNetworkPrefab(_playerPrefab);
                 networkManager.AddNetworkPrefab(_sessionPrefab);
                 networkManager.AddNetworkPrefab(_canPrefab);
+                networkManager.AddNetworkPrefab(_trashPrefab);
             }
         }
 
@@ -263,6 +267,67 @@ namespace Kadenz.Tests.PlayMode
                 CansSeenBy(m_ServerNetworkManager) == TestMaxCans
                 && System.Array.TrueForAll(m_ClientNetworkManagers, nm => CansSeenBy(nm) == TestMaxCans));
             AssertOnTimeout($"can cap not respected on every instance (host sees {CansSeenBy(m_ServerNetworkManager)})");
+        }
+
+        private static int CountSeenBy<T>(NetworkManager networkManager) where T : Component
+        {
+            var count = 0;
+            foreach (var spawned in networkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.GetComponent<T>() != null) count++;
+            }
+            return count;
+        }
+
+        [UnityTest]
+        public IEnumerator Can_PickUpDropAndDrink_SeenByEveryone_TrashDisappears()
+        {
+            var user = ServerCopyOf(ClientId(0));
+            CrewRoom.Active.TryGetInteractable("vending_machine", out var machine);
+            user.SendTeleport(machine.AnchorPosition, 90f);
+            yield return WaitForConditionOrTimeOut(() => (user.transform.position - machine.AnchorPosition).magnitude < 0.3f);
+            AssertOnTimeout("user did not reach the vending machine");
+            _serverSession.HandleInteract(user, "vending_machine");
+            yield return WaitForConditionOrTimeOut(() => _serverSession.LiveCans == 1);
+            AssertOnTimeout("no can dispensed");
+
+            CrewCan can = null;
+            foreach (var spawned in m_ServerNetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.TryGetComponent(out CrewCan found)) can = found;
+            }
+            var canId = can.NetworkObjectId;
+            yield return new WaitForSeconds(0.5f); // let it land next to the machine
+
+            // Pick up: the host decides, every instance sees who carries it.
+            _serverSession.HandlePickUp(user, canId);
+            Assert.That(user.IsCarrying, Is.True, "host refused the pickup");
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_ClientNetworkManagers, nm =>
+                CrewPlayer.FindFor(nm, user.PlayerId).IsCarrying
+                && nm.SpawnManager.SpawnedObjects[canId].GetComponent<CrewCan>().Holder == user.PlayerId));
+            AssertOnTimeout("clients did not see the can being carried");
+
+            // Drop: free again everywhere.
+            _serverSession.HandleDrop(user, user.HoldPoint.position);
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_ClientNetworkManagers, nm =>
+                !CrewPlayer.FindFor(nm, user.PlayerId).IsCarrying
+                && !nm.SpawnManager.SpawnedObjects[canId].GetComponent<CrewCan>().IsHeld));
+            AssertOnTimeout("clients still see the can carried after the drop");
+
+            // Drink: the can is gone, a crushed can appears and then disappears by itself.
+            yield return new WaitForSeconds(0.3f);
+            _serverSession.HandlePickUp(user, canId);
+            Assert.That(user.IsCarrying, Is.True, "could not pick the dropped can up again");
+            _serverSession.HandleUse(user);
+            Assert.That(_serverSession.LiveCans, Is.EqualTo(0));
+            Assert.That(_serverSession.LiveTrash, Is.EqualTo(1));
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_ClientNetworkManagers, nm =>
+                CountSeenBy<Trash>(nm) == 1 && CountSeenBy<Can>(nm) == 0 && !CrewPlayer.FindFor(nm, user.PlayerId).IsCarrying));
+            AssertOnTimeout("clients did not see the can turn into trash");
+
+            var timeout = new TimeoutHelper(_tuning.TrashLifetime + 2f);
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm => CountSeenBy<Trash>(nm) == 0), timeout);
+            Assert.That(timeout.TimedOut, Is.False, "trash did not disappear");
         }
 
         [UnityTest]

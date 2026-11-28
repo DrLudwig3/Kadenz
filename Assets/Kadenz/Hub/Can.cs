@@ -3,31 +3,44 @@ using UnityEngine;
 namespace Kadenz.Hub
 {
     /// <summary>
-    /// A drink can from the vending machine. For now it is a loose prop (dashed into, pushed around);
-    /// picking up, drinking and throwing will hang off this component later.
-    /// While it exists it is part of the room's prop list on every instance.
+    /// A drink can from the vending machine: a loose prop that can be picked up, dropped and drunk.
+    /// While held, its look sits in the holder's hand on every instance (no network lag on the hand),
+    /// and its collider is off.
     /// </summary>
     [RequireComponent(typeof(DashableProp))]
     public sealed class Can : MonoBehaviour
     {
         [SerializeField] private DashableProp _prop;
+        [SerializeField] private Transform _visual;
+        [SerializeField] private Collider _collider;
+
+        private Transform _holdPoint;
 
         public DashableProp Prop => _prop;
-
-        private CrewRoom _room;
+        public bool IsHeld => _holdPoint != null;
 
         private void OnEnable()
         {
-            _room = CrewRoom.Active;
-            if (_room == null) return;
-            _room.RegisterProp(_prop);
-            _room.NotifyDispensed(transform.position);
+            var room = CrewRoom.Active;
+            if (room != null) room.NotifyDispensed(transform.position);
         }
 
-        private void OnDisable()
+        /// <summary>Puts the can into a hand (<paramref name="holdPoint"/>), or back into the world (null).</summary>
+        public void SetHeld(Transform holdPoint)
         {
-            if (_room != null) _room.UnregisterProp(_prop);
-            _room = null;
+            if (_holdPoint == holdPoint) return;
+            _holdPoint = holdPoint;
+            _collider.enabled = holdPoint == null;
+            if (holdPoint == null)
+            {
+                _visual.localPosition = Vector3.zero;
+                _visual.localRotation = Quaternion.identity;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_holdPoint != null) _visual.SetPositionAndRotation(_holdPoint.position, _holdPoint.rotation);
         }
     }
 }

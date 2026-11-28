@@ -15,6 +15,10 @@ namespace Kadenz.Hub
         [SerializeField] private Transform[] _spawnPoints;
         [SerializeField] private Interactable[] _interactables;
         [SerializeField] private DashableProp[] _props;
+        [Tooltip("Button hint over the thing the local player can interact with.")]
+        [SerializeField] private InteractionPrompt _targetPrompt;
+        [Tooltip("Button hints over the local player while carrying something.")]
+        [SerializeField] private InteractionPrompt _carryPrompt;
         [Tooltip("Where players who fell out come back (the elevator).")]
         [SerializeField] private Transform _respawnPoint;
         [Tooltip("Half size (m) of the area around this object players can be in; far outside counts as fallen out.")]
@@ -24,6 +28,8 @@ namespace Kadenz.Hub
 
         public IReadOnlyList<RoleZone> Zones => _zones;
         public int SpawnPointCount => _spawnPoints.Length;
+        public InteractionPrompt TargetPrompt => _targetPrompt;
+        public InteractionPrompt CarryPrompt => _carryPrompt;
         /// <summary>Loose props right now: the scene's stools plus spawned cans.</summary>
         public IReadOnlyList<DashableProp> Props => _liveProps;
 
@@ -95,14 +101,14 @@ namespace Kadenz.Hub
             return false;
         }
 
-        /// <summary>The closest interactable within <paramref name="range"/>, or null.</summary>
+        /// <summary>The closest interactable with something to do (a prompt) within <paramref name="range"/>, or null.</summary>
         public Interactable FindNearestInteractable(Vector3 position, float range)
         {
             Interactable best = null;
             var bestDistance = float.MaxValue;
             foreach (var candidate in _interactables)
             {
-                if (!candidate.IsInRange(position, range)) continue;
+                if (!candidate.HasPrompt || !candidate.IsInRange(position, range)) continue;
                 var distance = (candidate.AnchorPosition - position).sqrMagnitude;
                 if (distance < bestDistance)
                 {

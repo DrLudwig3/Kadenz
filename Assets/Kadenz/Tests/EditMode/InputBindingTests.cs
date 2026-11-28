@@ -14,6 +14,8 @@ namespace Kadenz.Tests.EditMode
         private InputAction _move;
         private InputAction _dash;
         private InputAction _interact;
+        private InputAction _use;
+        private InputAction _drop;
 
         public override void Setup()
         {
@@ -23,6 +25,8 @@ namespace Kadenz.Tests.EditMode
             _move = map.FindAction("Move", true);
             _dash = map.FindAction("Dash", true);
             _interact = map.FindAction("Interact", true);
+            _use = map.FindAction("Use", true);
+            _drop = map.FindAction("Drop", true);
             map.FindAction("Throw", true);
             map.Enable();
         }
@@ -34,7 +38,7 @@ namespace Kadenz.Tests.EditMode
         }
 
         [Test]
-        public void Keyboard_WasdMoves_SpaceDashes_EInteracts()
+        public void Keyboard_WasdMoves_SpaceDashes_EInteracts_FUses_GDrops()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
 
@@ -52,10 +56,18 @@ namespace Kadenz.Tests.EditMode
 
             Press(keyboard.eKey);
             Assert.That(_interact.WasPressedThisFrame(), Is.True);
+            Release(keyboard.eKey);
+
+            Press(keyboard.fKey);
+            Assert.That(_use.WasPressedThisFrame(), Is.True);
+            Release(keyboard.fKey);
+
+            Press(keyboard.gKey);
+            Assert.That(_drop.WasPressedThisFrame(), Is.True);
         }
 
         [Test]
-        public void Gamepad_StickMoves_SouthDashes_WestInteracts()
+        public void Gamepad_StickMoves_SouthDashes_WestInteracts_NorthUses_EastDrops()
         {
             var gamepad = InputSystem.AddDevice<Gamepad>();
 
@@ -69,6 +81,14 @@ namespace Kadenz.Tests.EditMode
 
             Press(gamepad.buttonWest);
             Assert.That(_interact.WasPressedThisFrame(), Is.True);
+            Release(gamepad.buttonWest);
+
+            Press(gamepad.buttonNorth);
+            Assert.That(_use.WasPressedThisFrame(), Is.True);
+            Release(gamepad.buttonNorth);
+
+            Press(gamepad.buttonEast);
+            Assert.That(_drop.WasPressedThisFrame(), Is.True);
         }
 
         [Test]

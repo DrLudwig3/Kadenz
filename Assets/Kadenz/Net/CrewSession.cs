@@ -18,6 +18,7 @@ namespace Kadenz.Net
 
         [SerializeField] private HubTuning _tuning;
         [SerializeField] private NetworkObject _canPrefab;
+        [SerializeField] private NetworkObject _trashPrefab;
 
         private readonly NetworkVariable<FlowState> _state = new NetworkVariable<FlowState>(FlowState.Idle);
         private readonly NetworkVariable<float> _countdown = new NetworkVariable<float>(-1f);
@@ -38,6 +39,7 @@ namespace Kadenz.Net
         private BumpReferee _referee;
         private CanSupply _cans;
         private readonly List<DashableProp> _lostProps = new List<DashableProp>();
+        private readonly List<(DashableProp prop, double respawnAt)> _pendingRespawns = new List<(DashableProp, double)>();
         private string _pendingScene;
 
         // After the host places a player, their old position is still replicated until the owner has
@@ -79,6 +81,7 @@ namespace Kadenz.Net
         internal RoleSlots Slots => _slots;
         internal HubFlow Flow => _flow;
         internal int LiveCans => _cans?.LiveCount ?? 0;
+        internal int LiveTrash => _cans?.TrashCount ?? 0;
 
         /// <summary>Tests only: use other tuning (e.g. a longer countdown). Must be called before spawning.</summary>
         internal void SetTuningForTests(HubTuning tuning) => _tuning = tuning;
@@ -93,7 +96,7 @@ namespace Kadenz.Net
             _flow = new HubFlow(_slots, _tuning.ToFlowConfig());
             _zoneTracker = new ZoneTracker(_slots);
             _referee = new BumpReferee(_tuning);
-            _cans = new CanSupply(NetworkManager, _canPrefab, _tuning);
+            _cans = new CanSupply(NetworkManager, _canPrefab, _trashPrefab, _tuning);
             _flow.StateChanged += OnFlowStateChanged;
             NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
 
@@ -122,7 +125,9 @@ namespace Kadenz.Net
 
         internal void UnregisterPlayer(CrewPlayer player)
         {
-            if (!IsServer || !_players.Remove(player)) return;
+            if (!IsServer || !_players.Contains(player)) return;
+            _cans.ForceDrop(player);
+            _players.Remove(player);
             _pendingPlacements.Remove(player.PlayerId);
             _flow.OnPlayerRemoved(player.PlayerId);
             PublishState();
@@ -166,6 +171,28 @@ namespace Kadenz.Net
             else target.HandleInteractOnHost(player.PlayerId);
         }
 
+        // ---------- carrying cans ----------
+
+        internal void HandlePickUp(CrewPlayer player, ulong canObjectId)
+        {
+            if (PlayersActive && !player.IsFalling) _cans.PickUp(player, canObjectId);
+        }
+
+        internal void HandleDrop(CrewPlayer player, Vector3 handPosition)
+        {
+            if (PlayersActive) _cans.Drop(player, handPosition);
+        }
+
+        internal void HandleUse(CrewPlayer player)
+        {
+            if (PlayersActive) _cans.Use(player, Time.timeAsDouble);
+        }
+
+        internal void ForceDrop(CrewPlayer player)
+        {
+            if (IsServer && _cans != null) _cans.ForceDrop(player);
+        }
+
         internal void RequestReturn(CrewPlayer player)
         {
             if (_flow.IsLaunchedCrew(player.PlayerId)) _flow.RequestReturn();
@@ -207,9 +234,10 @@ namespace Kadenz.Net
             _lostProps.AddRange(room.Props);
             foreach (var prop in _lostProps)
             {
-                if (prop.ReturnsHome) prop.ResetToHome();
-                else _cans.Remove(prop.GetComponent<NetworkObject>());
+                if (prop.WhenLost == LostBehaviour.Disappear) _cans.Remove(prop.GetComponent<NetworkObject>());
+                else prop.ResetToHome();
             }
+            _pendingRespawns.Clear();
         }
 
         // ---------- host loop ----------
@@ -229,6 +257,7 @@ namespace Kadenz.Net
                 foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
                 _zoneTracker.Update(_zoneAreas, _positions);
                 _referee.Update(_players, room.Props, Time.timeAsDouble, Time.deltaTime);
+                _cans.Update(Time.timeAsDouble);
                 KeepInsideRoom(room);
             }
 
@@ -239,7 +268,8 @@ namespace Kadenz.Net
 
         /// <summary>
         /// Anyone who fell out of the room (off the balcony, or through any gap) plays the fall sequence and
-        /// comes back at the elevator; fallen props go back to where they started.
+        /// comes back at the elevator. Fallen props follow their LostBehaviour: disappear (cans), drop back
+        /// in at the elevator (must never be lost) or return to their start after a delay (stools).
         /// </summary>
         private void KeepInsideRoom(CrewRoom room)
         {
@@ -254,13 +284,32 @@ namespace Kadenz.Net
             _lostProps.Clear();
             foreach (var prop in room.Props)
             {
-                if (room.HasFallenOut(prop.Position, _tuning.FallDepth * 4f)) _lostProps.Add(prop);
+                if (!prop.IsParked && room.HasFallenOut(prop.Position, _tuning.FallDepth * 4f)) _lostProps.Add(prop);
             }
             // Despawning a can changes the room's prop list, so act after the loop.
+            var now = Time.timeAsDouble;
             foreach (var prop in _lostProps)
             {
-                if (prop.ReturnsHome) prop.ResetToHome();
-                else _cans.Remove(prop.GetComponent<NetworkObject>());
+                switch (prop.WhenLost)
+                {
+                    case LostBehaviour.Disappear:
+                        _cans.Remove(prop.GetComponent<NetworkObject>());
+                        break;
+                    case LostBehaviour.RespawnAtElevator:
+                        prop.PlaceAt(room.RespawnPosition(0) + Vector3.up * 0.8f, Quaternion.identity);
+                        break;
+                    case LostBehaviour.RespawnAtOrigin:
+                        prop.Park();
+                        _pendingRespawns.Add((prop, now + _tuning.PropRespawnDelay));
+                        break;
+                }
+            }
+            for (var i = _pendingRespawns.Count - 1; i >= 0; i--)
+            {
+                var (prop, respawnAt) = _pendingRespawns[i];
+                if (prop != null && now < respawnAt) continue;
+                if (prop != null) prop.ResetToHome();
+                _pendingRespawns.RemoveAt(i);
             }
         }
 
@@ -284,7 +333,10 @@ namespace Kadenz.Net
 
         private void RequestScene(string sceneName)
         {
+            // The scene change destroys every can and piece of trash; nobody carries anything afterwards.
+            foreach (var player in _players) player.HostSetCarried(CrewPlayer.NothingCarried);
             _cans.Clear();
+            _pendingRespawns.Clear();
             _crewRoomReady.Value = false;
             _pendingScene = sceneName;
             TryLoadPendingScene();

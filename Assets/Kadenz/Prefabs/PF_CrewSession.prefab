@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 4008917446
+  GlobalObjectIdHash: 1973863211
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -75,3 +75,4 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   _tuning: {fileID: 11400000, guid: d923a9fce01695741b5f3aaa44aff917, type: 2}
   _canPrefab: {fileID: 8243904636612586914, guid: 563c81521a7a5324fb7d76668ce9ccbb, type: 3}
+  _trashPrefab: {fileID: 6986082518570709875, guid: 8ac0a524a0ade2e4cb3071a033a181dd, type: 3}

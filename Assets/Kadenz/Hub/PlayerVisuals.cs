@@ -13,6 +13,8 @@ namespace Kadenz.Hub
         [SerializeField] private TextMesh _nameTag;
         [SerializeField] private TrailRenderer _trail;
         [SerializeField] private GameObject _dashReadyDot;
+        [Tooltip("Where a carried item sits (leans with the body).")]
+        [SerializeField] private Transform _holdPoint;
 
         [Header("Stagger look (cosmetic only)")]
         [Tooltip("How far the body leans into the knockback direction.")]
@@ -26,6 +28,8 @@ namespace Kadenz.Hub
         [Tooltip("How quickly the wiggle dies out (1/s).")]
         [SerializeField] private float _wiggleDamping = 5.5f;
         [SerializeField] private float _wiggleDuration = 0.8f;
+
+        public Transform HoldPoint => _holdPoint;
 
         private MaterialPropertyBlock _block;
         private bool _staggered;

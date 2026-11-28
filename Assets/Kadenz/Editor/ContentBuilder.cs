@@ -34,6 +34,7 @@ namespace Kadenz.Editor
         public const string PlayerPrefabPath = PrefabDir + "/PF_CrewPlayer.prefab";
         public const string SessionPrefabPath = PrefabDir + "/PF_CrewSession.prefab";
         public const string CanPrefabPath = PrefabDir + "/PF_Can.prefab";
+        public const string TrashPrefabPath = PrefabDir + "/PF_Trash.prefab";
         public const string NetworkManagerPrefabPath = PrefabDir + "/PF_NetworkManager.prefab";
         public const string BootScenePath = SceneDir + "/" + SceneNames.Boot + ".unity";
         public const string CrewRoomScenePath = SceneDir + "/" + SceneNames.CrewRoom + ".unity";
@@ -49,8 +50,9 @@ namespace Kadenz.Editor
             BuildMaterials();
             var player = BuildPlayerPrefab();
             var can = BuildCanPrefab();
-            var session = BuildSessionPrefab(can);
-            var networkManager = BuildNetworkManagerPrefab(player, session, can);
+            var trash = BuildTrashPrefab();
+            var session = BuildSessionPrefab(can, trash);
+            var networkManager = BuildNetworkManagerPrefab(player, session, can, trash);
             BuildBootScene(networkManager);
             BuildCrewRoomScene();
             BuildMissionScene();
@@ -183,6 +185,9 @@ namespace Kadenz.Editor
                 new Vector3(0f, tuning.PlayerHeight * 0.72f, tuning.PlayerRadius * 0.9f),
                 new Vector3(0.18f, 0.12f, 0.2f), Mat("M_Brass"), collider: false);
 
+            // Where a carried can sits: in front of the chest, leaning with the body.
+            var holdPoint = Child("HoldPoint", wobble.transform, new Vector3(0f, tuning.PlayerHeight * 0.42f, tuning.PlayerRadius + 0.12f));
+
             var nameTag = Label("NameTag", visual.transform, new Vector3(0f, tuning.PlayerHeight + 0.45f, 0f), 0.09f);
 
             var trailObject = Child("DashTrail", visual.transform, new Vector3(0f, tuning.PlayerHeight * 0.4f, 0f));
@@ -209,6 +214,7 @@ namespace Kadenz.Editor
             Assign(visuals, "_nameTag", nameTag);
             Assign(visuals, "_trail", trail);
             Assign(visuals, "_dashReadyDot", dashReady);
+            Assign(visuals, "_holdPoint", holdPoint.transform);
             Assign(crew, "_motor", motor);
             Assign(crew, "_input", input);
             Assign(crew, "_visuals", visuals);
@@ -218,15 +224,17 @@ namespace Kadenz.Editor
             return SavePrefab(root, PlayerPrefabPath);
         }
 
-        /// <summary>A drink can from the vending machine: host-simulated loose prop, spawned at runtime.</summary>
-        private static GameObject BuildCanPrefab()
+        /// <summary>
+        /// Root of a small runtime prop (can, trash): host-simulated rigidbody on the SmallProp layer, synced
+        /// to clients, joins the room's prop list while it exists. The collider is a flat-sided cylinder.
+        /// </summary>
+        private static (GameObject root, DashableProp prop, Collider collider, GameObject visual) SmallPropRoot(
+            string name, float radius, float height, float mass)
         {
-            const float radius = 0.09f;
-            const float height = 0.28f;
             var layer = LayerMask.NameToLayer(SmallPropLayerName);
-            var root = new GameObject("PF_Can") { layer = layer };
+            var root = new GameObject(name) { layer = layer };
             var body = root.AddComponent<Rigidbody>();
-            body.mass = 0.3f;
+            body.mass = mass;
             body.linearDamping = 0.3f;
             body.angularDamping = 0.3f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -240,7 +248,6 @@ namespace Kadenz.Editor
             networkTransform.Interpolate = true;
             root.AddComponent<NetworkRigidbody>();
             var prop = root.AddComponent<DashableProp>();
-            var can = root.AddComponent<Can>();
 
             var colliderObject = Child("Collider", root.transform, new Vector3(0f, height * 0.5f, 0f));
             colliderObject.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f);
@@ -251,29 +258,63 @@ namespace Kadenz.Editor
             meshCollider.convex = true;
 
             var visual = Child("Visual", root.transform, Vector3.zero);
+
+            Assign(prop, "_body", body);
+            AssignFloat(prop, "_radius", radius);
+            Assign(prop, "_whenLost", (int)LostBehaviour.Disappear);
+            AssignBool(prop, "_registerAtRuntime", true);
+            return (root, prop, meshCollider, visual);
+        }
+
+        /// <summary>A drink can from the vending machine: can be kicked, picked up, dropped and drunk.</summary>
+        private static GameObject BuildCanPrefab()
+        {
+            const float radius = 0.09f;
+            const float height = 0.28f;
+            var (root, prop, collider, visual) = SmallPropRoot("PF_Can", radius, height, 0.3f);
+            var can = root.AddComponent<Can>();
+            var crewCan = root.AddComponent<CrewCan>();
+
             Primitive(PrimitiveType.Cylinder, "SM_Can", visual.transform, new Vector3(0f, height * 0.5f, 0f),
                 new Vector3(radius * 2f, height * 0.5f, radius * 2f), Mat("M_Can"), collider: false);
             Primitive(PrimitiveType.Cylinder, "SM_CanLid", visual.transform, new Vector3(0f, height + 0.005f, 0f),
                 new Vector3(radius * 1.7f, 0.006f, radius * 1.7f), Mat("M_Brass"), collider: false);
 
-            Assign(prop, "_body", body);
-            AssignFloat(prop, "_radius", radius);
-            AssignBool(prop, "_returnsHome", false);
             Assign(can, "_prop", prop);
+            Assign(can, "_visual", visual.transform);
+            Assign(can, "_collider", collider);
+            Assign(crewCan, "_can", can);
+            Assign(crewCan, "_prop", prop);
             return SavePrefab(root, CanPrefabPath);
         }
 
-        private static GameObject BuildSessionPrefab(GameObject can)
+        /// <summary>A crushed can left after drinking; shrinks away after a few seconds.</summary>
+        private static GameObject BuildTrashPrefab()
+        {
+            const float radius = 0.1f;
+            const float height = 0.06f;
+            var (root, _, _, visual) = SmallPropRoot("PF_Trash", radius, height, 0.15f);
+            var trash = root.AddComponent<Trash>();
+            var crushed = Primitive(PrimitiveType.Cylinder, "SM_Trash", visual.transform, new Vector3(0f, height * 0.5f, 0f),
+                new Vector3(radius * 2f, height * 0.5f, radius * 1.6f), Mat("M_Can"), collider: false);
+            crushed.transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+            Assign(trash, "_tuning", ProjectAssets.EnsureTuning());
+            Assign(trash, "_visual", visual.transform);
+            return SavePrefab(root, TrashPrefabPath);
+        }
+
+        private static GameObject BuildSessionPrefab(GameObject can, GameObject trash)
         {
             var root = new GameObject("PF_CrewSession");
             root.AddComponent<NetworkObject>();
             var session = root.AddComponent<CrewSession>();
             Assign(session, "_tuning", ProjectAssets.EnsureTuning());
             Assign(session, "_canPrefab", can.GetComponent<NetworkObject>());
+            Assign(session, "_trashPrefab", trash.GetComponent<NetworkObject>());
             return SavePrefab(root, SessionPrefabPath);
         }
 
-        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can)
+        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can, GameObject trash)
         {
             var root = new GameObject("PF_NetworkManager");
             var networkManager = root.AddComponent<NetworkManager>();
@@ -290,7 +331,7 @@ namespace Kadenz.Editor
                 ConnectionApproval = true,
                 TickRate = 60,
             };
-            var prefabs = EnsurePrefabList(player, session, can);
+            var prefabs = EnsurePrefabList(player, session, can, trash);
             networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
 
             Assign(connection, "_networkManager", networkManager);
@@ -403,6 +444,8 @@ namespace Kadenz.Editor
             AssignArray(room, "_spawnPoints", spawns.Cast<Object>().ToArray());
             AssignArray(room, "_interactables", new Object[] { interactable, vending });
             AssignArray(room, "_props", props);
+            Assign(room, "_targetPrompt", BuildPrompt(logic.transform, "Prompt_Target"));
+            Assign(room, "_carryPrompt", BuildPrompt(logic.transform, "Prompt_Carry"));
             Assign(room, "_respawnPoint", respawn);
             Save(scene, CrewRoomScenePath);
         }
@@ -442,6 +485,17 @@ namespace Kadenz.Editor
             Primitive(PrimitiveType.Cube, "SM_BalconyStrut_E", balcony, new Vector3(4.7f, -0.7f, 4.8f), new Vector3(0.15f, 1.2f, 0.15f), Mat("M_Brass"), collider: false);
         }
 
+        /// <summary>A floating button hint, shown only for the local player by its own instance.</summary>
+        private static InteractionPrompt BuildPrompt(Transform parent, string name)
+        {
+            var text = Label(name, parent, Vector3.zero, 0.065f);
+            text.text = "";
+            text.color = new Color(1f, 0.95f, 0.7f);
+            var prompt = text.gameObject.AddComponent<InteractionPrompt>();
+            Assign(prompt, "_text", text);
+            return prompt;
+        }
+
         /// <summary>Vending machine against the east wall, facing into the room (-x). Hands out cans.</summary>
         private static VendingMachine BuildVendingMachine(Transform parent, Vector3 floorCenter)
         {
@@ -463,7 +517,7 @@ namespace Kadenz.Editor
                 new Vector3(0.03f, 0.12f, 0.1f), Mat("M_Brass"), collider: false);
             Primitive(PrimitiveType.Cube, "SM_VendingSlot", visual.transform, new Vector3(front - 0.01f, 0.3f, floorCenter.z),
                 new Vector3(0.02f, 0.2f, 0.5f), Mat("M_Dark"), collider: false);
-            Label("Label", visual.transform, floorCenter + new Vector3(0f, height + 0.15f, 0f), 0.06f).text = "Vending (E)";
+            Label("Label", visual.transform, floorCenter + new Vector3(0f, height + 0.15f, 0f), 0.06f).text = "Vending";
 
             var anchor = Child("Anchor_Interact_VendingMachine", root.transform, new Vector3(front - 0.55f, 0f, floorCenter.z));
             var dispense = Child("DispensePoint", root.transform, new Vector3(front - 0.12f, 0.2f, floorCenter.z));
@@ -473,6 +527,9 @@ namespace Kadenz.Editor
             Assign(machine, "_interactionId", "vending_machine");
             Assign(machine, "_anchor", anchor.transform);
             Assign(machine, "_dispensePoint", dispense.transform);
+            Assign(machine, "_promptText", "Get a can");
+            var promptPoint = Child("PromptPoint", root.transform, new Vector3(front - 0.35f, 0.95f, floorCenter.z));
+            Assign(machine, "_promptPoint", promptPoint.transform);
             Assign(machine, "_visual", visual.transform);
             return machine;
         }
@@ -536,6 +593,7 @@ namespace Kadenz.Editor
 
             Assign(prop, "_body", body);
             AssignFloat(prop, "_radius", radius);
+            Assign(prop, "_whenLost", (int)LostBehaviour.RespawnAtOrigin);
             return prop;
         }
 

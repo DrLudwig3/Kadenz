@@ -7,21 +7,29 @@ using UnityEngine;
 namespace Kadenz.Net
 {
     /// <summary>
-    /// Host-side: spawns a can when a vending machine is used, within the <see cref="Dispenser"/> rules
-    /// (cooldown, cap on live cans; the oldest can goes when the cap is reached).
+    /// Host-side: cans from vending machines (cooldown, cap on live cans; the oldest loose can goes when
+    /// the cap is reached), carrying them, dropping them, and drinking them (the can becomes short-lived trash).
     /// </summary>
     internal sealed class CanSupply
     {
+        // A drop position sent by the carrier is trusted only this close to where the host sees their hand.
+        private const float DropPositionTolerance = 1.5f;
+        // Picking up allows a little more than the client-side range, for network delay.
+        private const float PickupTolerance = 0.5f;
+
         private readonly NetworkManager _networkManager;
         private readonly NetworkObject _canPrefab;
+        private readonly NetworkObject _trashPrefab;
         private readonly HubTuning _tuning;
         private readonly Dispenser _dispenser;
-        private readonly LinkedList<NetworkObject> _live = new LinkedList<NetworkObject>();
+        private readonly LinkedList<CrewCan> _live = new LinkedList<CrewCan>();
+        private readonly List<(NetworkObject trash, double despawnAt)> _trash = new List<(NetworkObject, double)>();
 
-        public CanSupply(NetworkManager networkManager, NetworkObject canPrefab, HubTuning tuning)
+        public CanSupply(NetworkManager networkManager, NetworkObject canPrefab, NetworkObject trashPrefab, HubTuning tuning)
         {
             _networkManager = networkManager;
             _canPrefab = canPrefab;
+            _trashPrefab = trashPrefab;
             _tuning = tuning;
             _dispenser = new Dispenser(tuning.ToDispenserConfig());
         }
@@ -35,22 +43,21 @@ namespace Kadenz.Net
             }
         }
 
+        public int TrashCount => _trash.Count;
+
+        // ---------- vending ----------
+
         public void Dispense(VendingMachine machine, double now)
         {
             if (_canPrefab == null || machine.DispensePoint == null) return;
             Prune();
             if (!_dispenser.TryDispense(now, out var evictOldest)) return;
-            if (evictOldest && _live.First != null)
-            {
-                var oldest = _live.First.Value;
-                _live.RemoveFirst();
-                if (oldest != null && oldest.IsSpawned) oldest.Despawn();
-            }
+            if (evictOldest) EvictOldestLooseCan();
 
             var point = machine.DispensePoint;
             var instance = Object.Instantiate(_canPrefab, point.position, point.rotation);
             instance.SpawnWithOwnership(NetworkManager.ServerClientId);
-            _live.AddLast(instance);
+            _live.AddLast(instance.GetComponent<CrewCan>());
 
             var body = instance.GetComponent<Rigidbody>();
             if (body != null && !body.isKinematic)
@@ -61,19 +68,148 @@ namespace Kadenz.Net
             }
         }
 
-        /// <summary>Removes a can that got lost (e.g. fell off the balcony).</summary>
-        public void Remove(NetworkObject can)
+        // A carried can is never taken out of someone's hand to make room.
+        private void EvictOldestLooseCan()
         {
-            if (!_live.Remove(can)) return;
-            _dispenser.OnItemRemoved();
-            if (can != null && can.IsSpawned) can.Despawn();
+            for (var node = _live.First; node != null; node = node.Next)
+            {
+                if (node.Value.IsHeld) continue;
+                var can = node.Value;
+                _live.Remove(node);
+                if (can.IsSpawned) can.NetworkObject.Despawn();
+                return;
+            }
+            // Every can is carried: allow one more over the cap rather than refusing silently.
+        }
+
+        // ---------- carrying ----------
+
+        public void PickUp(CrewPlayer player, ulong canObjectId)
+        {
+            if (player.IsCarrying || !TryGetCan(canObjectId, out var can) || can.IsHeld) return;
+            var offset = can.transform.position - player.Position;
+            offset.y = 0f;
+            if (offset.magnitude > _tuning.PickupRange + PickupTolerance) return;
+
+            can.HostSetHolder(player.PlayerId);
+            player.HostSetCarried(canObjectId);
+            can.Prop.SetCarried(true, Vector3.zero, Vector3.zero);
+        }
+
+        /// <summary>Lets go of the carried can at the carrier's hand, pushed gently forward.</summary>
+        public void Drop(CrewPlayer player, Vector3 reportedHandPosition)
+        {
+            if (!TryGetCarried(player, out var can)) return;
+            var hand = player.HoldPoint.position;
+            var position = (reportedHandPosition - hand).magnitude <= DropPositionTolerance ? reportedHandPosition : hand;
+            Release(player, can, position, player.transform.forward * _tuning.DropSpeed);
+        }
+
+        /// <summary>The carrier was bumped, fell out or left: the can falls where their hand is.</summary>
+        public void ForceDrop(CrewPlayer player)
+        {
+            if (!TryGetCarried(player, out var can)) return;
+            Release(player, can, player.HoldPoint.position, Vector3.zero);
+        }
+
+        /// <summary>Drinks the carried can: it disappears and a crushed can is tossed away.</summary>
+        public void Use(CrewPlayer player, double now)
+        {
+            if (!TryGetCarried(player, out var can)) return;
+            var hand = player.HoldPoint.position;
+            player.HostSetCarried(CrewPlayer.NothingCarried);
+            can.HostSetHolder(CrewSession.NoPlayer);
+            Remove(can.NetworkObject);
+            SpawnTrash(hand, player.transform, now);
+        }
+
+        private void Release(CrewPlayer player, CrewCan can, Vector3 position, Vector3 velocity)
+        {
+            player.HostSetCarried(CrewPlayer.NothingCarried);
+            can.HostSetHolder(CrewSession.NoPlayer);
+            can.Prop.SetCarried(false, position, velocity);
+        }
+
+        private void SpawnTrash(Vector3 position, Transform drinker, double now)
+        {
+            if (_trashPrefab == null) return;
+            var instance = Object.Instantiate(_trashPrefab, position, Random.rotation);
+            instance.SpawnWithOwnership(NetworkManager.ServerClientId);
+            _trash.Add((instance, now + _tuning.TrashLifetime));
+
+            var body = instance.GetComponent<Rigidbody>();
+            if (body != null && !body.isKinematic)
+            {
+                // Tossed over the shoulder, to a random side.
+                var side = drinker.right * Random.Range(-1f, 1f);
+                var direction = (-drinker.forward + side).normalized;
+                body.AddForce(direction * _tuning.TrashTossSpeed + Vector3.up * 2.5f, ForceMode.VelocityChange);
+                body.AddTorque(Random.insideUnitSphere * 12f, ForceMode.VelocityChange);
+            }
+        }
+
+        // ---------- per frame ----------
+
+        /// <summary>Host: carried cans follow their carrier's hand; old trash disappears.</summary>
+        public void Update(double now)
+        {
+            foreach (var can in _live)
+            {
+                if (can == null || !can.IsHeld) continue;
+                var holder = CrewPlayer.FindFor(_networkManager, can.Holder);
+                if (holder != null) can.Prop.MoveCarried(holder.HoldPoint.position, holder.HoldPoint.rotation);
+            }
+
+            for (var i = _trash.Count - 1; i >= 0; i--)
+            {
+                var (trash, despawnAt) = _trash[i];
+                if (trash != null && trash.IsSpawned && now < despawnAt) continue;
+                if (trash != null && trash.IsSpawned) trash.Despawn();
+                _trash.RemoveAt(i);
+            }
+        }
+
+        // ---------- bookkeeping ----------
+
+        /// <summary>Removes a can or a piece of trash (fell off the balcony, reset).</summary>
+        public void Remove(NetworkObject prop)
+        {
+            if (prop == null) return;
+            var can = prop.GetComponent<CrewCan>();
+            if (can != null && _live.Remove(can))
+            {
+                _dispenser.OnItemRemoved();
+                if (can.IsHeld)
+                {
+                    var holder = CrewPlayer.FindFor(_networkManager, can.Holder);
+                    if (holder != null) holder.HostSetCarried(CrewPlayer.NothingCarried);
+                    can.HostSetHolder(CrewSession.NoPlayer);
+                }
+            }
+            _trash.RemoveAll(t => t.trash == prop);
+            if (prop.IsSpawned) prop.Despawn();
         }
 
         /// <summary>The crew room was left: NGO destroyed the cans with the scene.</summary>
         public void Clear()
         {
             _live.Clear();
+            _trash.Clear();
             _dispenser.Clear();
+        }
+
+        private bool TryGetCan(ulong objectId, out CrewCan can)
+        {
+            can = null;
+            if (!_networkManager.SpawnManager.SpawnedObjects.TryGetValue(objectId, out var networkObject)) return false;
+            can = networkObject.GetComponent<CrewCan>();
+            return can != null && _live.Contains(can);
+        }
+
+        private bool TryGetCarried(CrewPlayer player, out CrewCan can)
+        {
+            can = null;
+            return player.IsCarrying && TryGetCan(player.CarriedObjectId, out can) && can.Holder == player.PlayerId;
         }
 
         // Cans destroyed by something else (scene unload) are dropped from the list.

@@ -34,6 +34,11 @@ namespace Kadenz.Net
         private readonly NetworkVariable<Vector2> _knockbackDirection =
             new NetworkVariable<Vector2>(Vector2.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        public const ulong NothingCarried = ulong.MaxValue;
+
+        // Network object id of the can this player carries (host decides).
+        private readonly NetworkVariable<ulong> _carried = new NetworkVariable<ulong>(NothingCarried);
+
         // True while this player plays the fall-out sequence; every instance shrinks the body from it.
         private readonly NetworkVariable<bool> _falling =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -70,6 +75,9 @@ namespace Kadenz.Net
         public Vector3 Position => transform.position;
 
         public bool IsFalling => _falling.Value;
+        public bool IsCarrying => _carried.Value != NothingCarried;
+        public ulong CarriedObjectId => _carried.Value;
+        public Transform HoldPoint => _visuals.HoldPoint;
 
         /// <summary>Black screen overlay 0..1 while the local player falls out (owner only).</summary>
         public float FadeAlpha { get; private set; }
@@ -118,6 +126,7 @@ namespace Kadenz.Net
             _slot.OnValueChanged -= OnSlotChanged;
             _falling.OnValueChanged -= OnFallingChanged;
             _input.SetActive(false);
+            if (IsOwner) HidePrompts();
             if (IsServer && Session != null) Session.UnregisterPlayer(this);
         }
 
@@ -160,11 +169,13 @@ namespace Kadenz.Net
             {
                 if (session != null && session.State == FlowState.InMission && _input.InteractPressed) RequestReturnRpc();
                 _visuals.SetDashReady(false);
+                HidePrompts();
                 return;
             }
 
             if (_fall.IsActive)
             {
+                HidePrompts();
                 UpdateFall();
                 return;
             }
@@ -176,7 +187,7 @@ namespace Kadenz.Net
                 TryDash(move.sqrMagnitude > 0.01f ? new Vector3(move.x, 0f, move.y) : transform.forward);
             }
 
-            if (_input.InteractPressed) TryInteract();
+            UpdateInteraction();
 
             _motor.Tick(_input.Move, SoftPush(), Time.deltaTime);
 
@@ -232,12 +243,78 @@ namespace Kadenz.Net
             return push;
         }
 
-        private void TryInteract()
+        /// <summary>
+        /// Owner: finds what Interact would do right now (pick up the nearest loose can, or use the nearest
+        /// interactable), shows the matching button prompts for this player only, and handles the buttons.
+        /// </summary>
+        private void UpdateInteraction()
         {
             var room = CrewRoom.Active;
             if (room == null) return;
-            var target = room.FindNearestInteractable(transform.position, Tuning.InteractRange);
-            if (target != null) RequestInteractRpc(target.InteractionId);
+
+            var position = transform.position;
+            var interactable = room.FindNearestInteractable(position, Tuning.InteractRange);
+            var interactableDistance = interactable != null ? FlatDistance(interactable.AnchorPosition, position) : float.MaxValue;
+            // Hands full: nothing to pick up. Otherwise the nearer of can and interactable wins.
+            CrewCan can = null;
+            if (!IsCarrying)
+            {
+                can = NearestLooseCan(room, position, out var canDistance);
+                if (can != null && canDistance > interactableDistance) can = null;
+            }
+
+            var interactLabel = _input.ButtonLabel(PlayerInputReader.InteractAction);
+            if (can != null) room.TargetPrompt.Show(can.transform.position + Vector3.up * 0.55f, $"[{interactLabel}] Pick up");
+            else if (interactable != null) room.TargetPrompt.Show(interactable.PromptPosition, $"[{interactLabel}] {interactable.PromptText}");
+            else room.TargetPrompt.Hide();
+
+            if (IsCarrying)
+            {
+                var use = _input.ButtonLabel(PlayerInputReader.UseAction);
+                var drop = _input.ButtonLabel(PlayerInputReader.DropAction);
+                // Just in front of the feet (towards the fixed camera), clear of the name tag above the head.
+                room.CarryPrompt.Show(position + new Vector3(0f, 0.05f, -0.75f), $"[{use}] Drink   [{drop}] Drop");
+            }
+            else room.CarryPrompt.Hide();
+
+            if (_input.InteractPressed)
+            {
+                if (can != null) RequestPickUpRpc(can.NetworkObjectId);
+                else if (interactable != null) RequestInteractRpc(interactable.InteractionId);
+            }
+            if (IsCarrying && _input.UsePressed) RequestUseRpc();
+            if (IsCarrying && _input.DropPressed) RequestDropRpc(HoldPoint.position);
+        }
+
+        private CrewCan NearestLooseCan(CrewRoom room, Vector3 position, out float bestDistance)
+        {
+            CrewCan best = null;
+            bestDistance = float.MaxValue;
+            foreach (var prop in room.Props)
+            {
+                var can = prop.GetComponent<CrewCan>();
+                if (can == null || !can.IsSpawned || can.IsHeld) continue;
+                var distance = FlatDistance(can.transform.position, position);
+                if (distance > Tuning.PickupRange || distance >= bestDistance) continue;
+                best = can;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        private static float FlatDistance(Vector3 a, Vector3 b)
+        {
+            var offset = a - b;
+            offset.y = 0f;
+            return offset.magnitude;
+        }
+
+        private void HidePrompts()
+        {
+            var room = CrewRoom.Active;
+            if (room == null) return;
+            room.TargetPrompt.Hide();
+            room.CarryPrompt.Hide();
         }
 
         // ---------- host side ----------
@@ -250,8 +327,11 @@ namespace Kadenz.Net
 
         internal void SetSlot(int slot) => _slot.Value = slot;
 
+        internal void HostSetCarried(ulong canObjectId) => _carried.Value = canObjectId;
+
         internal void SendKnockback(Knockback knockback, double now)
         {
+            if (Session != null) Session.ForceDrop(this);
             _hostStaggerUntil = now + knockback.Duration;
             _hostDash.Cancel(now);
             KnockbackRpc(new Vector2(knockback.InitialVelocity.X, knockback.InitialVelocity.Z), knockback.Duration);
@@ -260,7 +340,11 @@ namespace Kadenz.Net
         internal void SendTeleport(Vector3 position, float yawDegrees) => TeleportRpc(position, yawDegrees);
 
         /// <summary>Host: this player fell out of the level; they play the fall sequence and come back at the respawn point.</summary>
-        internal void SendFallOut(Vector3 respawnPosition, float yawDegrees) => FallOutRpc(respawnPosition, yawDegrees);
+        internal void SendFallOut(Vector3 respawnPosition, float yawDegrees)
+        {
+            if (Session != null) Session.ForceDrop(this);
+            FallOutRpc(respawnPosition, yawDegrees);
+        }
 
         [Rpc(SendTo.Server)]
         private void RequestDashRpc(Vector2 direction)
@@ -280,6 +364,24 @@ namespace Kadenz.Net
         private void RequestInteractRpc(string interactionId)
         {
             if (Session != null) Session.HandleInteract(this, interactionId);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestPickUpRpc(ulong canObjectId)
+        {
+            if (Session != null) Session.HandlePickUp(this, canObjectId);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestDropRpc(Vector3 handPosition)
+        {
+            if (Session != null) Session.HandleDrop(this, handPosition);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestUseRpc()
+        {
+            if (Session != null) Session.HandleUse(this);
         }
 
         [Rpc(SendTo.Server)]

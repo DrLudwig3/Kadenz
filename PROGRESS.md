@@ -54,6 +54,16 @@ Self-tested: host and client each get a can (the can pose is identical on host a
 
 The owner's package `com.jonasfoerster.cheatconsole` is installed via git URL pinned to `cheat-console-0.2.0` (from `github.com/DrLudwig3/unity-plugins`; Unity needs access to that repo). `Kadenz.Net/CrewCheats` adds four host-only cheats: Launch (P1 + P2), Return to room, Reset players, Reset props. As the owner asked, only cheats used regularly; no balcony push, no zero cooldown, no can spam. Tested with Editor host + dev client: launch → mission → return, props reset (cans cleared, stool back home), players reset.
 
+## Carrying cans and button prompts (2026-11-28)
+
+- Prompts: one floating "[button] action" hint over the thing Interact would use (nearest loose can within `PickupRange`, or an interactable with a prompt text within `InteractRange`; the nearer wins) and, while carrying, "[Use] Drink [Drop] Drop" in front of the player's feet. Each instance drives them for its own player only. The button text comes from the device used last (`PlayerInputReader.ButtonLabel`): keyboard E/F/G, Xbox X/Y/B, PlayStation Square/Triangle/Circle; falls back to the keyboard after a pad is unplugged.
+- Controls (owner asked for separate pick-up and drop buttons): Interact E / West picks up, new Use F / North drinks, new Drop G / East drops. Throw stays reserved.
+- Host decides pickup (range + tolerance), drop (uses the carrier's reported hand position if close to the host's view), drink (can despawns, `PF_Trash` tossed over the shoulder, despawned after `TrashLifetime`, shrinks on every instance). Bumped, falling out, disconnecting or a scene change drops / clears the carried can. The cap never evicts a carried can.
+- The carried can is drawn at the carrier's local hand on every instance (no network lag on the hand); its collider is off while carried.
+- Lost props (owner's request): `DashableProp.WhenLost` = Disappear (cans, trash), RespawnAtElevator (must never be lost, e.g. later tokens), RespawnAtOrigin (stools: frozen out of sight, back at the start after `PropRespawnDelay` 5 s).
+
+Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layouts), carry/drop/drink/trash lifecycle on host + 2 clients (PlayMode `Can_PickUpDropAndDrink_SeenByEveryone_TrashDisappears`), the client's prompt only on the client (Editor host + dev client), stool overboard back home after 5 s, can overboard removed.
+
 ## How Claude drives the Editor
 
 - `unity` CLI (>= 1.1.0) + `com.unity.pipeline`. Always run from the repo root or pass `--project-path`.
@@ -102,7 +112,7 @@ The owner's package `com.jonasfoerster.cheatconsole` is installed via git URL pi
 ## Test status (last run)
 
 - EditMode: 69/69 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 7/7 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
+- PlayMode: 8/8 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked

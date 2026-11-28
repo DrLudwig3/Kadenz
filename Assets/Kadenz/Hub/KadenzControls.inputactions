@@ -8,7 +8,9 @@
                 { "name": "Move", "type": "Value", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a02", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
                 { "name": "Dash", "type": "Button", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a03", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
                 { "name": "Interact", "type": "Button", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a04", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
-                { "name": "Throw", "type": "Button", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
+                { "name": "Throw", "type": "Button", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Use", "type": "Button", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a06", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Drop", "type": "Button", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1a07", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
             ],
             "bindings": [
                 { "name": "WASD", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b01", "path": "2DVector", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": true, "isPartOfComposite": false },
@@ -22,7 +24,11 @@
                 { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b09", "path": "<Keyboard>/e", "interactions": "", "processors": "", "groups": "Keyboard", "action": "Interact", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0a", "path": "<Gamepad>/buttonWest", "interactions": "", "processors": "", "groups": "Gamepad", "action": "Interact", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0b", "path": "<Keyboard>/q", "interactions": "", "processors": "", "groups": "Keyboard", "action": "Throw", "isComposite": false, "isPartOfComposite": false },
-                { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0c", "path": "<Gamepad>/rightShoulder", "interactions": "", "processors": "", "groups": "Gamepad", "action": "Throw", "isComposite": false, "isPartOfComposite": false }
+                { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0c", "path": "<Gamepad>/rightShoulder", "interactions": "", "processors": "", "groups": "Gamepad", "action": "Throw", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0d", "path": "<Keyboard>/f", "interactions": "", "processors": "", "groups": "Keyboard", "action": "Use", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0e", "path": "<Gamepad>/buttonNorth", "interactions": "", "processors": "", "groups": "Gamepad", "action": "Use", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b0f", "path": "<Keyboard>/g", "interactions": "", "processors": "", "groups": "Keyboard", "action": "Drop", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6f1c2a4e-1b7d-4c7a-9a51-2d3f0e8b1b10", "path": "<Gamepad>/buttonEast", "interactions": "", "processors": "", "groups": "Gamepad", "action": "Drop", "isComposite": false, "isPartOfComposite": false }
             ]
         }
     ],

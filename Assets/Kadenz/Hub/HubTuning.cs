@@ -39,6 +39,8 @@ namespace Kadenz.Hub
         [Min(0f)] public float PropDashSpin = 9f;
         [Tooltip("Acceleration (m/s²) on a prop while someone walks into it.")]
         [Min(0f)] public float PropWalkPush = 14f;
+        [Tooltip("Seconds until a lost prop set to respawn at its origin (stools) is back at its start.")]
+        [Min(0f)] public float PropRespawnDelay = 5f;
 
         [Header("Vending machine")]
         [Tooltip("Minimum time (s) between two cans.")]
@@ -47,6 +49,18 @@ namespace Kadenz.Hub
         [Min(1)] public int MaxCans = 12;
         [Tooltip("Speed (m/s) a can is pushed out of the machine with.")]
         [Min(0f)] public float CanEjectSpeed = 2.5f;
+
+        [Header("Carrying cans")]
+        [Tooltip("How close (m) a can must be to be picked up.")]
+        [Min(0f)] public float PickupRange = 1.1f;
+        [Tooltip("Forward speed (m/s) a dropped can gets.")]
+        [Min(0f)] public float DropSpeed = 1.2f;
+        [Tooltip("Speed (m/s) the crushed can is tossed away with after drinking.")]
+        [Min(0f)] public float TrashTossSpeed = 2.5f;
+        [Tooltip("Seconds until the crushed can disappears.")]
+        [Min(0.1f)] public float TrashLifetime = 2.5f;
+        [Tooltip("Seconds of shrinking at the end of the crushed can's life.")]
+        [Min(0f)] public float TrashShrinkTime = 0.4f;
 
         [Header("Falling out (respawn at the elevator)")]
         [Tooltip("Height (m) below the floor at which a player counts as fallen out.")]
