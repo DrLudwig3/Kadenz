@@ -1,0 +1,14 @@
+# Kadenz — Documentation
+
+| File | Purpose |
+|---|---|
+| `GAME_BRIEF.md` | Short English brief: what the game is (start here) |
+| `slice-0-crew-room.md` | **Binding spec for the current work** (slice 0, networked crew room) |
+| `ART_BIBLE_AND_PROMPTS.md` | Art direction, style rules, image-generation prompts, 3D asset guidelines |
+| `PARKING_LOT.md` | Working agreements and parked questions |
+| `SETUP_CHECKLIST.md` | One-time setup for the human before the agent starts |
+| `design/spielkonzept-kadenz.md` | Original game concept (German): mechanic, rules, rationale, open questions |
+| `design/implementation-plan-unity.md` | Overall plan: decisions, run structure, architecture, roadmap, risks |
+| `design/DECISION_LOG.md` | Chronological summary of the planning discussions and why things were decided |
+
+Agent instructions: `.claude/CLAUDE.md`. Live status: `PROGRESS.md` (repo root).
