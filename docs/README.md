@@ -9,6 +9,6 @@
 | `SETUP_CHECKLIST.md` | One-time setup for the human before the agent starts |
 | `design/spielkonzept-kadenz.md` | Original game concept (German): mechanic, rules, rationale, open questions |
 | `design/implementation-plan-unity.md` | Overall plan: decisions, run structure, architecture, roadmap, risks |
-| `design/DECISION_LOG.md` | Chronological summary of the planning discussions and why things were decided |
+| `design/DECISION_LOG.md` | Chronological summary of the planning discussions and the slice 0 implementation: what was decided and why, lessons learned |
 
-Agent instructions: `.claude/CLAUDE.md`. Live status: `PROGRESS.md` (repo root).
+Agent instructions: `.claude/CLAUDE.md`. Live status: `PROGRESS.md` (repo root). How to run and play: `README.md` (repo root).

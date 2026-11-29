@@ -4,7 +4,8 @@
 
 ## Status
 
-- **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1"; waiting for the next playtest.
+- **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1", plus the requested crew room toys (vending machine, carrying, drinking, throwing, catching). Waiting for the next playtest.
+- **History and reasons:** `docs/design/DECISION_LOG.md` records every request, decision and lesson learned (planning and implementation).
 - **Branch:** `slice-0` (pushed to `origin`)
 - **Mode:** the human asked (2026-11-27) to finish slice 0 **without further human intervention**. The three human checkpoints (after WP3, WP5, WP6) are therefore *deferred*: each one below records what was self-tested, and the "Human review" section lists what a human should still try. Look and feel needs a human; nothing here claims it feels good.
 
@@ -46,7 +47,7 @@ Self-tested: dashes into all walls/corners and over a stool no longer leave the 
 
 ## Vending machine (2026-11-28, requested after feedback round 1)
 
-Red vending machine on the east wall (north of the lift). Interact (E / X) in front of it drops a can out of the slot. Endless supply with a 0.6 s cooldown and at most 12 live cans (the oldest is despawned). Cans are host-simulated loose props like the stools (`DashableProp` + NGO `NetworkRigidbody`), spawned at runtime (`PF_Can`, `CanSupply` in `CrewSession`). They sit on a new `SmallProp` layer that ignores `Player`. Cans that fall off the balcony are despawned (stools reset instead). Rules: `Core/Dispenser` (EditMode `DispenserTests`). Pick up / drink / throw are not built yet; the `Can` component is where they go.
+Red vending machine on the east wall (north of the lift). Interact (E / X) in front of it drops a can out of the slot. Endless supply with a 0.6 s cooldown and at most 12 live cans (the oldest is despawned). Cans are host-simulated loose props like the stools (`DashableProp` + NGO `NetworkRigidbody`), spawned at runtime (`PF_Can`, `CanSupply` in `CrewSession`). They sit on a new `SmallProp` layer that ignores `Player`. Cans that fall off the balcony are despawned (stools reset instead). Rules: `Core/Dispenser` (EditMode `DispenserTests`). Carrying, drinking and throwing were added afterwards (next section).
 
 Self-tested: host and client each get a can (the can pose is identical on host and client); a dash kicks a can; the cap holds on all instances (PlayMode `VendingMachine_DispensesCan_SeenByClients_AndCapped`); a can kicked off the balcony is removed.
 
@@ -62,10 +63,13 @@ The owner's package `com.jonasfoerster.cheatconsole` is installed via git URL pi
 - The carried can is drawn at the carrier's local hand on every instance (no network lag on the hand); its collider is off while carried.
 - Lost props (owner's request): `DashableProp.WhenLost` = Disappear (cans, trash), RespawnAtElevator (must never be lost, e.g. later tokens), RespawnAtOrigin (stools: frozen out of sight, back at the start after `PropRespawnDelay` 5 s).
 
+Self-tested (throwing): PlayMode `Can_Thrown_FliesAlongFacing_SeenByEveryone`, `ThrownCan_HitsPlayer_StaggersThem_SeenByEveryone`, `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` (3 runs in a row); live aim check in Play mode with real Input System key events (the can landed ~0.1 m from the marker). Hits and catches have not been tried by hand with two players.
+
 Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layouts), carry/drop/drink/trash lifecycle on host + 2 clients (PlayMode `Can_PickUpDropAndDrink_SeenByEveryone_TrashDisappears`), the client's prompt only on the client (Editor host + dev client), stool overboard back home after 5 s, can overboard removed.
 
 ## How Claude drives the Editor
 
+- **The user plays in the same Editor.** Check `unity command editor status` (playMode) before recompiling, rebuilding content, building or starting/stopping Play mode. If port 7777 is stuck after a broken session, test on 7778.
 - `unity` CLI (>= 1.1.0) + `com.unity.pipeline`. Always run from the repo root or pass `--project-path`.
 - `unity command editor set_auto_tick --enabled true` keeps the Editor working while unfocused (persisted).
 - Recompile: `unity command script recompile`, poll `unity command script recompile_status`; then `unity command console status`.
@@ -131,8 +135,8 @@ Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layo
 
 ## Next steps
 
-- Second playtest of feedback round 1 (lean look, dot, stools, balcony fall). Feed tuning feedback into `HubTuning.asset`.
-- After review: stretch WP9 (pick up / throw a teacup) only if wanted.
+- Second playtest: feedback round 1 (lean look, dot, stools, balcony fall) and the cans (vending machine, prompts, HUD, throw/aim, hits, catch). Feed tuning feedback into `HubTuning.asset`.
+- Stretch WP9 (teacup throw) is largely covered by the can throw; a teacup would reuse `DashableProp` + `CanSupply`'s carry/throw path.
 
 ## Human review (deferred checkpoints)
 
