@@ -25,6 +25,18 @@ namespace Kadenz.Tests.EditMode
         }
 
         [Test]
+        public void Lob_DoesNotLandForBeingSlow_UntilItsPlannedEnd()
+        {
+            _throws.Launch(Can, Thrower, 10.0, lobTime: 0.9);
+            Assert.That(_throws.IsLob(Can), Is.True);
+            Assert.That(_throws.MayLandWhenSlow(Can, 10.5), Is.False);
+            Assert.That(_throws.MayLandWhenSlow(Can, 10.9), Is.True);
+            _throws.Launch(Can, Thrower, 20.0);
+            Assert.That(_throws.IsLob(Can), Is.False);
+            Assert.That(_throws.MayLandWhenSlow(Can, 20.0), Is.True, "a normal throw may land when slow at once");
+        }
+
+        [Test]
         public void CatchPressedInTime_WithEmptyHands_Catches()
         {
             _throws.Launch(Can, Thrower, 10.0);
@@ -121,6 +133,16 @@ namespace Kadenz.Tests.EditMode
             // 0.55 + 2t - 4.905t^2 = 0
             var expected = (2f + System.MathF.Sqrt(4f + 4f * 4.905f * 0.55f)) / (2f * 4.905f);
             Assert.That(ThrowArc.LandingTime(2f, 0.55f, 9.81f, 0f), Is.EqualTo(expected).Within(1e-3f));
+        }
+
+        [TestCase(1.6f, 0f, 0f, 0.9f)]
+        [TestCase(1.6f, 0f, 0.4f, 0.9f)]
+        [TestCase(0.7f, -9.81f, 0.4f, 0.9f)]
+        [TestCase(-0.3f, -9.81f, 0f, 0.5f)]
+        public void StartSpeed_CoversTheDistanceInTheGivenTime(float distance, float acceleration, float damping, float time)
+        {
+            var speed = ThrowArc.StartSpeed(distance, acceleration, damping, time);
+            Assert.That(ThrowArc.Displacement(speed, acceleration, damping, time), Is.EqualTo(distance).Within(1e-3f));
         }
 
         [Test]

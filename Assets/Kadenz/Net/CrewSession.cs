@@ -167,7 +167,7 @@ namespace Kadenz.Net
             var room = CrewRoom.Active;
             if (!PlayersActive || room == null || !room.TryGetInteractable(interactionId, out var target)) return;
             if (!target.IsInRange(player.transform.position, _tuning.InteractRange)) return;
-            if (target is VendingMachine machine) _cans.Dispense(machine, Time.timeAsDouble);
+            if (target is VendingMachine machine) _cans.Dispense(machine, player, Time.timeAsDouble);
             else target.HandleInteractOnHost(player.PlayerId);
         }
 

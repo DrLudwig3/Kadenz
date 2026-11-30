@@ -50,7 +50,11 @@ namespace Kadenz.Net
 
         // ---------- vending ----------
 
-        public void Dispense(VendingMachine machine, double now)
+        /// <summary>
+        /// A can comes out of <paramref name="machine"/>: lobbed at <paramref name="user"/> (a throw they can catch)
+        /// or, with <see cref="HubTuning.VendingLobTime"/> 0, simply pushed out of the slot.
+        /// </summary>
+        public void Dispense(VendingMachine machine, CrewPlayer user, double now)
         {
             if (_canPrefab == null || machine.DispensePoint == null) return;
             Prune();
@@ -63,12 +67,35 @@ namespace Kadenz.Net
             _live.AddLast(instance.GetComponent<CrewCan>());
 
             var body = instance.GetComponent<Rigidbody>();
-            if (body != null && !body.isKinematic)
+            if (body == null || body.isKinematic) return;
+            if (_tuning.VendingLobTime > 0f && user != null)
+            {
+                var target = user.Position + Vector3.up * _tuning.VendingLobTargetHeight;
+                // Set, not AddForce: the flight check reads the velocity before the next physics step.
+                body.linearVelocity = LobVelocity(point.position, target, body.linearDamping);
+                // Tumbles around the slot's axis: a can tumbling towards the machine's face rubs on it and falls short.
+                body.angularVelocity = point.forward * (Random.value < 0.5f ? -_tuning.ThrowSpin : _tuning.ThrowSpin);
+                // The machine is nobody's player, so the user gets no thrower grace: catch it or be hit.
+                _throws.Launch(instance.NetworkObjectId, CrewSession.NoPlayer, now, _tuning.VendingLobTime);
+            }
+            else
             {
                 var spin = new Vector3(Random.Range(-3f, 3f), Random.Range(-6f, 6f), Random.Range(-3f, 3f));
-                body.AddForce(point.forward * _tuning.CanEjectSpeed + Vector3.up * 0.5f, ForceMode.VelocityChange);
                 body.AddTorque(spin, ForceMode.VelocityChange);
+                body.AddForce(point.forward * _tuning.CanEjectSpeed + Vector3.up * 0.5f, ForceMode.VelocityChange);
             }
+        }
+
+        // Start velocity that reaches the target after VendingLobTime under gravity and the can's damping.
+        private Vector3 LobVelocity(Vector3 from, Vector3 to, float damping)
+        {
+            var time = _tuning.VendingLobTime;
+            var offset = to - from;
+            var gravity = Physics.gravity.y;
+            return new Vector3(
+                ThrowArc.StartSpeed(offset.x, 0f, damping, time),
+                ThrowArc.StartSpeed(offset.y, gravity, damping, time),
+                ThrowArc.StartSpeed(offset.z, 0f, damping, time));
         }
 
         // A carried can is never taken out of someone's hand to make room.
@@ -214,11 +241,14 @@ namespace Kadenz.Net
                     continue;
                 }
                 var body = can.Prop.Body;
-                if (_throws.HasTimedOut(id, now) || body.linearVelocity.magnitude < _tuning.ThrowMinFlightSpeed)
+                var slow = body.linearVelocity.magnitude < _tuning.ThrowMinFlightSpeed && _throws.MayLandWhenSlow(id, now);
+                if (_throws.HasTimedOut(id, now) || slow)
                 {
                     _throws.Land(id);
                     continue;
                 }
+                // A lob starts right next to its target (the machine's user): it touches nobody on its way up.
+                if (_throws.IsLob(id) && body.linearVelocity.y > 0f) continue;
                 foreach (var player in players)
                 {
                     if (player == null || !player.IsSpawned || player.IsFalling) continue;

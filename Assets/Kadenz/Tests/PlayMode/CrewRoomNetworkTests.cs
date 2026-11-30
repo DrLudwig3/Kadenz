@@ -50,6 +50,8 @@ namespace Kadenz.Tests.PlayMode
             // No cooldown and a small cap, so the vending test can hit the cap quickly.
             _tuning.VendingCooldown = 0f;
             _tuning.MaxCans = TestMaxCans;
+            // Cans just drop out of the slot, except in the lob tests, which turn the lob on.
+            _tuning.VendingLobTime = 0f;
         }
 
         protected override void OnOneTimeTearDown()
@@ -93,6 +95,7 @@ namespace Kadenz.Tests.PlayMode
 
         protected override IEnumerator OnTearDown()
         {
+            RestoreCanOnCanCollisions();
             var scene = SceneManager.GetSceneByName(SceneNames.CrewRoom);
             if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
         }
@@ -424,7 +427,13 @@ namespace Kadenz.Tests.PlayMode
             yield return PlaceInLine(thrower, target, 2.5f);
 
             _serverSession.HandleThrow(thrower, thrower.HoldPoint.position, Vector3.left);
-            yield return new WaitForSeconds(0.15f);
+            // Press catch as a player would, when the can is close (a fixed delay failed on frame hitches:
+            // the can arrived before the press and hit).
+            var body = _givenCan.Prop.Body;
+            yield return WaitForConditionOrTimeOut(() =>
+                Vector3.Distance(Flat(body.position), Flat(target.Position)) < 1.5f || target.IsStaggered);
+            AssertOnTimeout("the thrown can never came close to the catcher");
+            Assert.That(target.IsStaggered, Is.False, "hit before the catch was pressed");
             _serverSession.HandleCatch(target);
             yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
             {
@@ -433,6 +442,87 @@ namespace Kadenz.Tests.PlayMode
             }));
             AssertOnTimeout("the catcher does not hold the can on every instance");
             Assert.That(target.IsStaggered, Is.False, "a catch must not stagger");
+        }
+
+        private const float TestLobTime = 0.9f;
+
+        private int _smallPropLayer = -1;
+        private bool _smallPropSelfIgnored;
+
+        // Host and clients share one physics scene in these tests (in the game each has its own). The clients'
+        // kinematic copies of a can, trailing the host's can, would shove it off a slow lob; cans never
+        // collide with each other during a lob in the game, so the lob tests switch can-on-can contacts off.
+        private void IgnoreCanOnCanCollisions()
+        {
+            _smallPropLayer = LayerMask.NameToLayer("SmallProp");
+            Assert.That(_smallPropLayer, Is.GreaterThanOrEqualTo(0), "SmallProp layer missing");
+            _smallPropSelfIgnored = Physics.GetIgnoreLayerCollision(_smallPropLayer, _smallPropLayer);
+            Physics.IgnoreLayerCollision(_smallPropLayer, _smallPropLayer, true);
+        }
+
+        private void RestoreCanOnCanCollisions()
+        {
+            if (_smallPropLayer < 0) return;
+            Physics.IgnoreLayerCollision(_smallPropLayer, _smallPropLayer, _smallPropSelfIgnored);
+            _smallPropLayer = -1;
+        }
+
+        private IEnumerator LobCanAt(CrewPlayer user)
+        {
+            IgnoreCanOnCanCollisions();
+            CrewRoom.Active.TryGetInteractable("vending_machine", out var machine);
+            user.SendTeleport(machine.AnchorPosition, 90f);
+            yield return WaitForConditionOrTimeOut(() => (user.transform.position - machine.AnchorPosition).magnitude < 0.3f);
+            AssertOnTimeout("user did not reach the vending machine");
+            _tuning.VendingLobTime = TestLobTime;
+            _serverSession.HandleInteract(user, "vending_machine");
+            _tuning.VendingLobTime = 0f;
+            Assert.That(_serverSession.LiveCans, Is.GreaterThan(0), "no can dispensed");
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        private CrewCan LooseCanOnHost()
+        {
+            foreach (var spawned in m_ServerNetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.TryGetComponent(out CrewCan can) && !can.IsHeld) return can;
+            }
+            Assert.Fail("no loose can on the host");
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator VendingMachine_LobbedCan_CaughtWithThrow_EndsUpInHand()
+        {
+            var user = ServerCopyOf(ClientId(0));
+            yield return LobCanAt(user);
+            var can = LooseCanOnHost();
+            // Press catch as a player would: when the can comes down just above the head.
+            yield return WaitForConditionOrTimeOut(() =>
+                can.Prop.Body.linearVelocity.y < 0f && can.Prop.Body.position.y < _tuning.PlayerHeight + 0.6f);
+            AssertOnTimeout("the lobbed can never came down towards the user");
+            _serverSession.HandleCatch(user);
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
+                CrewPlayer.FindFor(nm, user.PlayerId).IsCarrying));
+            AssertOnTimeout("the user did not catch the lobbed can on every instance");
+            Assert.That(user.IsStaggered, Is.False, "a catch must not stagger");
+        }
+
+        [UnityTest]
+        public IEnumerator VendingMachine_LobbedCan_NotCaught_StaggersTheUser()
+        {
+            var user = ServerCopyOf(ClientId(0));
+            yield return LobCanAt(user);
+            var launchedAt = Time.timeAsDouble;
+            yield return WaitForConditionOrTimeOut(() => user.IsStaggered);
+            AssertOnTimeout("the lobbed can did not hit its user");
+            // It has to come down on them, not touch them while leaving the slot next to them.
+            Assert.That(Time.timeAsDouble - launchedAt, Is.GreaterThan(TestLobTime * 0.5), "hit too early");
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
+                CrewPlayer.FindFor(nm, user.PlayerId).IsStaggered));
+            AssertOnTimeout("the stagger was not seen on every instance");
+            Assert.That(user.IsCarrying, Is.False, "no catch was pressed");
         }
 
         [UnityTest]

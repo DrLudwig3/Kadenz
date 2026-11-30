@@ -45,11 +45,13 @@ namespace Kadenz.Core
         {
             public readonly ulong Thrower;
             public readonly double LaunchedAt;
+            public readonly double LobTime;
 
-            public Flight(ulong thrower, double launchedAt)
+            public Flight(ulong thrower, double launchedAt, double lobTime)
             {
                 Thrower = thrower;
                 LaunchedAt = launchedAt;
+                LobTime = lobTime;
             }
         }
 
@@ -66,7 +68,14 @@ namespace Kadenz.Core
 
         public int FlyingCount => _flights.Count;
 
-        public void Launch(ulong item, ulong thrower, double now) => _flights[item] = new Flight(thrower, now);
+        /// <param name="lobTime">
+        /// For a lob (a high arc aimed to come down on a target after this many seconds), &gt; 0. A lob does not
+        /// count as landed just for being slow before then (it is slow at its top). See <see cref="MayLandWhenSlow"/>.
+        /// </param>
+        public void Launch(ulong item, ulong thrower, double now, double lobTime = 0.0) =>
+            _flights[item] = new Flight(thrower, now, lobTime);
+
+        public bool IsLob(ulong item) => _flights.TryGetValue(item, out var flight) && flight.LobTime > 0.0;
 
         public bool IsInFlight(ulong item) => _flights.ContainsKey(item);
 
@@ -83,6 +92,10 @@ namespace Kadenz.Core
 
         public bool HasTimedOut(ulong item, double now) =>
             _flights.TryGetValue(item, out var flight) && now - flight.LaunchedAt >= _config.FlightTimeout;
+
+        /// <summary>False while a lob has not reached its planned end yet.</summary>
+        public bool MayLandWhenSlow(ulong item, double now) =>
+            !_flights.TryGetValue(item, out var flight) || now - flight.LaunchedAt >= flight.LobTime;
 
         /// <summary>The player pressed catch. Ignored during the cooldown of their previous press.</summary>
         public bool OpenCatch(ulong player, double now)

@@ -15,6 +15,7 @@ MonoBehaviour:
   MoveSpeed: 4.5
   Acceleration: 80
   TurnSpeedDegrees: 900
+  Gravity: 25
   DashSpeedMultiplier: 3
   DashDuration: 0.2
   DashCooldown: 0.9
@@ -27,6 +28,34 @@ MonoBehaviour:
   PropDashLift: 2.5
   PropDashSpin: 9
   PropWalkPush: 14
+  PropRespawnDelay: 5
+  VendingCooldown: 0.6
+  MaxCans: 12
+  CanEjectSpeed: 2.5
+  VendingLobTime: 0.9
+  VendingLobTargetHeight: 1.3
+  PickupRange: 1.1
+  DropSpeed: 1.2
+  ThrowSpeed: 7
+  ThrowLift: 2
+  ThrowSpin: 10
+  AimMoveFactor: 0.35
+  ThrowHitImpulse: 6
+  ThrowHitRadius: 0.5
+  CatchRadius: 0.75
+  CatchWindow: 0.4
+  CatchCooldown: 0.7
+  ThrowMinFlightSpeed: 2
+  ThrowFlightTimeout: 1.5
+  ThrowerGrace: 0.3
+  TrashTossSpeed: 2.5
+  TrashLifetime: 2.5
+  TrashShrinkTime: 0.4
+  FallDepth: 0.6
+  FallShrinkTime: 0.7
+  FallFadeTime: 0.25
+  FallBlackHold: 0.15
+  RespawnAppearTime: 0.3
   PlayerRadius: 0.35
   PlayerHeight: 1.3
   CountdownSeconds: 2

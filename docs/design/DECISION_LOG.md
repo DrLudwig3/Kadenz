@@ -169,6 +169,21 @@ Decisions: installed via **git URL pinned to the tag `cheat-console-0.2.0`** (a 
 | **Hold Throw to aim:** movement slowed to 35 %, owner-only preview with dots along the predicted flight (`Core.ThrowArc`, includes the rigidbody's damping) and a landing marker that stops at the first wall/table; release throws | User request; live check: the can landed ~0.1 m from the marker |
 | Catch attempts are not shown to other players; catch timing over the internet is parked | Fine on LAN; online the window may need lag compensation (parking lot) |
 
+## 30.11.2026 — Vending machine lobs cans (solo catch practice)
+
+**Request:** to test catching without a second player, the vending machine should throw its cans so they can be caught. That a missed can then staggers the user is accepted ("a little weird, but whatever"). A target to throw at is not needed: the second (dummy) player serves.
+
+| Decision | Reason |
+|---|---|
+| Every can is **lobbed at the user's head** (`VendingLobTime` 0.9 s, `VendingLobTargetHeight` 1.3 m): press Throw with empty hands to catch, otherwise it hits and staggers like a thrown can | Same rules as player throws, so it practises the real catch; `VendingLobTime` 0 restores the old drop-out |
+| The start velocity is solved exactly for gravity plus the can's damping (`Core.ThrowArc.StartSpeed`) | The can arrives where the user stands, whatever the tuning |
+| A lob touches nobody on its way up; it does not count as landed for being slow before its planned end | The user stands ~0.4 m from the slot, so a rising can would "hit" at once; a lob is slow at its top |
+| The lob tumbles around the slot's axis, not randomly | A random tumble rubbed the can on the machine's face and it fell short |
+
+Measured with the Editor as the only host: hit at 0.83 s; catch pressed at 0.55 s → can in hand at 0.83 s.
+
+**Lessons:** PlayMode network tests run host and clients in **one physics scene**; the clients' kinematic copies of a prop can shove the host's slow prop (the lob tests switch can-on-can contacts off). Tests that press a button after a fixed delay are flaky on frame hitches; press on a game condition instead (fixed in the existing catch test). Saving `HubTuning.asset` showed ~30 fields had never been serialized (the game ran on code defaults; values unchanged).
+
 ## 29.11.2026 — Design docs imported, this record
 
 The design export from the separate planning conversation (concept, implementation plan, decision log, art bible, docs index) was added under `docs/` and `docs/design/`. Files the export also contained in an older state (`CLAUDE.md`, `PROGRESS.md`, `docs/PARKING_LOT.md`, `.gitignore`) were **not** overwritten, because the repository versions are newer. The implementation part of this log was written from the session history at the user's request.

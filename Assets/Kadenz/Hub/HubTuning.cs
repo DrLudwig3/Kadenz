@@ -49,6 +49,11 @@ namespace Kadenz.Hub
         [Min(1)] public int MaxCans = 12;
         [Tooltip("Speed (m/s) a can is pushed out of the machine with.")]
         [Min(0f)] public float CanEjectSpeed = 2.5f;
+        [Tooltip("Seconds a can flies in an arc from the machine to the player who used it (catch it with Throw, " +
+                 "or it hits). 0 = the can just drops out of the slot. Keep it below ThrowFlightTimeout.")]
+        [Min(0f)] public float VendingLobTime = 0.9f;
+        [Tooltip("Height (m) above the user's feet the lobbed can arrives at (about head height: it is caught or hits there).")]
+        [Min(0f)] public float VendingLobTargetHeight = 1.3f;
 
         [Header("Carrying cans")]
         [Tooltip("How close (m) a can must be to be picked up.")]

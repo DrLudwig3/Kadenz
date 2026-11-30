@@ -19,6 +19,20 @@ namespace Kadenz.Core
             return (float)(terminal * time + (startSpeed - terminal) * decayed / k);
         }
 
+        /// <summary>
+        /// Start speed along one axis so the body covers <paramref name="displacement"/> in exactly
+        /// <paramref name="time"/> s: the inverse of <see cref="Displacement"/>.
+        /// </summary>
+        public static float StartSpeed(float displacement, float acceleration, float damping, float time)
+        {
+            if (time <= 0f) throw new ArgumentOutOfRangeException(nameof(time), "flight time must be positive");
+            if (damping < 1e-6f) return (displacement - 0.5f * acceleration * time * time) / time;
+            var k = (double)damping;
+            var terminal = acceleration / k;
+            var decayed = 1.0 - Math.Exp(-k * time);
+            return (float)((displacement - terminal * time) * k / decayed + terminal);
+        }
+
         /// <summary>Seconds until a body thrown from <paramref name="height"/> m above the floor lands on it.</summary>
         public static float LandingTime(float upSpeed, float height, float gravity, float damping, float maxTime = 5f)
         {

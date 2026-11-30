@@ -51,6 +51,12 @@ Red vending machine on the east wall (north of the lift). Interact (E / X) in fr
 
 Self-tested: host and client each get a can (the can pose is identical on host and client); a dash kicks a can; the cap holds on all instances (PlayMode `VendingMachine_DispensesCan_SeenByClients_AndCapped`); a can kicked off the balcony is removed.
 
+## Vending machine lobs cans (2026-11-30, catch practice without a second player)
+
+Interact at the machine lobs the can at the user's head (`VendingLobTime` 0.9 s aimed at `VendingLobTargetHeight` 1.3 m; contact counts from head height, so it arrives after ~0.8 s). Catch it with Throw (empty hands) or it hits and staggers, as with player throws. `VendingLobTime` 0 = old drop-out. Start velocity from `Core.ThrowArc.StartSpeed` (gravity + damping). A lob touches nobody while rising and does not "land" for being slow before its planned end (`ThrowCatch` lob flights). See `docs/design/DECISION_LOG.md` (30.11.2026).
+
+Self-tested: Editor as the only host, driven through the bridge: hit at 0.83 s; catch pressed at 0.55 s → in hand at 0.83 s, no stagger. EditMode `ThrowArcTests.StartSpeed_*`, `ThrowCatchTests.Lob_*`; PlayMode `VendingMachine_LobbedCan_CaughtWithThrow_EndsUpInHand`, `VendingMachine_LobbedCan_NotCaught_StaggersTheUser`. Not tried by hand with a real key press.
+
 ## Cheat Console (2026-11-28)
 
 The owner's package `com.jonasfoerster.cheatconsole` is installed via git URL pinned to `cheat-console-0.2.0` (from `github.com/DrLudwig3/unity-plugins`; Unity needs access to that repo). `Kadenz.Net/CrewCheats` adds four host-only cheats: Launch (P1 + P2), Return to room, Reset players, Reset props. As the owner asked, only cheats used regularly; no balcony push, no zero cooldown, no can spam. Tested with Editor host + dev client: launch → mission → return, props reset (cans cleared, stool back home), players reset.
@@ -89,6 +95,7 @@ Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layo
 - A player who waits inside an already occupied zone takes it over when the occupant leaves (entry order).
 - If the crew pair changes during the countdown, the countdown restarts for the new pair.
 - A staggered player cannot be bumped again until the stagger ends (no stun-lock). Only targets ahead of the dash are hit. Knockback direction = normalised sum of dash direction and contact direction. Knockback speed decays linearly to 0 over the stagger (default 9 m/s × 0.5 s = 2.25 m).
+- The vending machine lobs every can at whoever used it (no separate "throw" mode); a missed can staggers them like any thrown can (accepted by the owner for catch practice).
 - The vending machine itself does nothing but spawn cans: the host spawns, despawns and simulates them. Cans are left behind when the crew launches (the scene reloads).
 - Only the local player sees their dash-ready dot (others' readiness is not replicated).
 - Props (stools) are physics objects simulated on the host only; the host decides stool hits the same way as bumps. Stools that fall out go back to their start position.
@@ -115,8 +122,8 @@ Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layo
 
 ## Test status (last run)
 
-- EditMode: 83/83 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 11/11 passed (`Kadenz.Tests.PlayMode`), three consecutive runs.
+- EditMode: 88/88 passed (`Kadenz.Tests.EditMode`).
+- PlayMode: 13/13 passed (`Kadenz.Tests.PlayMode`), four consecutive runs (2026-11-30). `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked
@@ -135,7 +142,7 @@ Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layo
 
 ## Next steps
 
-- Second playtest: feedback round 1 (lean look, dot, stools, balcony fall) and the cans (vending machine, prompts, HUD, throw/aim, hits, catch). Feed tuning feedback into `HubTuning.asset`.
+- Second playtest: feedback round 1 (lean look, dot, stools, balcony fall) and the cans (vending machine lob + catch practice, prompts, HUD, throw/aim, hits, catch). Feed tuning feedback into `HubTuning.asset`.
 - Stretch WP9 (teacup throw) is largely covered by the can throw; a teacup would reuse `DashableProp` + `CanSupply`'s carry/throw path.
 
 ## Human review (deferred checkpoints)
