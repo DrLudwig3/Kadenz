@@ -19,6 +19,14 @@ namespace Kadenz.Core
             return (float)(terminal * time + (startSpeed - terminal) * decayed / k);
         }
 
+        /// <summary>Speed along one axis after <paramref name="time"/> s; parameters as in <see cref="Displacement"/>.</summary>
+        public static float SpeedAt(float startSpeed, float acceleration, float damping, float time)
+        {
+            if (damping < 1e-6f) return startSpeed + acceleration * time;
+            var terminal = acceleration / (double)damping;
+            return (float)(terminal + (startSpeed - terminal) * Math.Exp(-(double)damping * time));
+        }
+
         /// <summary>
         /// Start speed along one axis so the body covers <paramref name="displacement"/> in exactly
         /// <paramref name="time"/> s: the inverse of <see cref="Displacement"/>.

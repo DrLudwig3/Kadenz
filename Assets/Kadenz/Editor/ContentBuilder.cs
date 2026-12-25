@@ -311,6 +311,15 @@ namespace Kadenz.Editor
             Primitive(PrimitiveType.Cylinder, "SM_CanLid", visual.transform, new Vector3(0f, height + 0.005f, 0f),
                 new Vector3(radius * 1.7f, 0.006f, radius * 1.7f), Mat("M_Brass"), collider: false);
 
+            // Star shown while the local player could catch the can; outside Visual, so it does not tumble.
+            var sparkle = Child("CatchSparkle", root.transform, Vector3.zero);
+            sparkle.AddComponent<MeshFilter>();
+            var sparkleRenderer = sparkle.AddComponent<MeshRenderer>();
+            sparkleRenderer.sharedMaterial = Mat("M_Trail");
+            sparkleRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            sparkleRenderer.receiveShadows = false;
+
+            Assign(can, "_sparkle", sparkle.AddComponent<CatchSparkle>());
             Assign(can, "_prop", prop);
             Assign(can, "_visual", visual.transform);
             Assign(can, "_collider", collider);

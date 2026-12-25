@@ -16,6 +16,8 @@ namespace Kadenz.Net
         private const float DropPositionTolerance = 1.5f;
         // Picking up allows a little more than the client-side range, for network delay.
         private const float PickupTolerance = 0.5f;
+        // A flying can this much (m/s) off its computed velocity has hit something.
+        private const float BounceSpeedChange = 1f;
 
         private readonly NetworkManager _networkManager;
         private readonly NetworkObject _canPrefab;
@@ -77,6 +79,7 @@ namespace Kadenz.Net
                 body.angularVelocity = point.forward * (Random.value < 0.5f ? -_tuning.ThrowSpin : _tuning.ThrowSpin);
                 // The machine is nobody's player, so the user gets no thrower grace: catch it or be hit.
                 _throws.Launch(instance.NetworkObjectId, CrewSession.NoPlayer, now, _tuning.VendingLobTime);
+                PublishLaunch(_live.Last.Value, FlightKind.Lob, CrewSession.NoPlayer, point.position, body.linearVelocity);
             }
             else
             {
@@ -117,6 +120,8 @@ namespace Kadenz.Net
         public void PickUp(CrewPlayer player, ulong canObjectId)
         {
             if (player.IsCarrying || !TryGetCan(canObjectId, out var can) || can.IsHeld) return;
+            // A flying can has to be caught.
+            if (_throws.IsInFlight(canObjectId)) return;
             var offset = can.transform.position - player.Position;
             offset.y = 0f;
             if (offset.magnitude > _tuning.PickupRange + PickupTolerance) return;
@@ -152,11 +157,47 @@ namespace Kadenz.Net
             var position = TrustedHandPosition(player, reportedHandPosition);
             reportedDirection.y = 0f;
             var direction = reportedDirection.sqrMagnitude > 0.01f ? reportedDirection.normalized : player.transform.forward;
-            Release(player, can, position, direction * _tuning.ThrowSpeed + Vector3.up * _tuning.ThrowLift);
+            var velocity = direction * _tuning.ThrowSpeed + Vector3.up * _tuning.ThrowLift;
+            Release(player, can, position, velocity);
 
             // Tumbles end over end, away from the thrower.
             can.Prop.Body.angularVelocity = Vector3.Cross(Vector3.up, direction) * _tuning.ThrowSpin;
             _throws.Launch(can.NetworkObjectId, player.PlayerId, now);
+            PublishLaunch(can, FlightKind.Throw, player.PlayerId, position, velocity);
+        }
+
+        private void PublishLaunch(CrewCan can, FlightKind kind, ulong thrower, Vector3 position, Vector3 velocity)
+        {
+            var now = _networkManager.ServerTime.Time;
+            can.HostSetFlight(new CanFlight
+            {
+                Kind = kind, Thrower = thrower, LaunchedAt = now, PathStartedAt = now, Position = position, Velocity = velocity,
+            });
+        }
+
+        // Clears the published flight once the can landed, and publishes a new path when it bounced off something.
+        private void UpdatePublishedFlight(CrewCan can)
+        {
+            if (!can.IsFlying) return;
+            if (!_throws.IsInFlight(can.NetworkObjectId))
+            {
+                can.HostSetFlight(default);
+                return;
+            }
+            var flight = can.Flight;
+            var body = can.Prop.Body;
+            var now = _networkManager.ServerTime.Time;
+            var time = (float)(now - flight.PathStartedAt);
+            var damping = body.linearDamping;
+            var expected = new Vector3(
+                ThrowArc.SpeedAt(flight.Velocity.x, 0f, damping, time),
+                ThrowArc.SpeedAt(flight.Velocity.y, Physics.gravity.y, damping, time),
+                ThrowArc.SpeedAt(flight.Velocity.z, 0f, damping, time));
+            if ((body.linearVelocity - expected).magnitude < BounceSpeedChange) return;
+            flight.PathStartedAt = now;
+            flight.Position = body.position;
+            flight.Velocity = body.linearVelocity;
+            can.HostSetFlight(flight);
         }
 
         /// <summary>The player pressed Throw with empty hands: a can reaching them in the next moment is caught.</summary>
@@ -217,7 +258,9 @@ namespace Kadenz.Net
 
             foreach (var can in _live)
             {
-                if (can == null || !can.IsHeld) continue;
+                if (can == null) continue;
+                if (can.IsSpawned) UpdatePublishedFlight(can);
+                if (!can.IsHeld) continue;
                 var holder = CrewPlayer.FindFor(_networkManager, can.Holder);
                 if (holder != null) can.Prop.MoveCarried(holder.HoldPoint.position, holder.HoldPoint.rotation);
             }
@@ -261,11 +304,10 @@ namespace Kadenz.Net
         private bool TryResolveContact(CrewCan can, Rigidbody body, CrewPlayer player, double now)
         {
             var offset = body.position - player.Position;
-            var height = offset.y;
-            offset.y = 0f;
             var handsEmpty = !player.IsCarrying;
-            var reach = handsEmpty && _throws.IsCatching(player.PlayerId, now) ? _tuning.CatchRadius : _tuning.ThrowHitRadius;
-            if (offset.magnitude > reach || height < 0.05f || height > _tuning.PlayerHeight + 0.2f) return false;
+            var zone = handsEmpty && _throws.IsCatching(player.PlayerId, now) ? _tuning.ToCatchZone() : _tuning.ToHitZone();
+            if (!zone.Contains(new Vec2(offset.x, offset.z), offset.y)) return false;
+            offset.y = 0f;
 
             var velocity = body.linearVelocity;
             switch (_throws.Resolve(can.NetworkObjectId, player.PlayerId, handsEmpty, player.HostIsStaggered(now), now))

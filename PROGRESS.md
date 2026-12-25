@@ -82,6 +82,10 @@ Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layo
 | Throw about 50 % farther | `ThrowSpeed` 7 -> 10.5 m/s (landing marker 4.3 -> 6.2 m from the player) |
 | Flyout on a successful catch | "Catch!" rises over the catcher, seen by everyone (`Flyout`, `CrewPlayer.CaughtRpc`) |
 
+| Flying can offered "E pick up"; unclear when a can can be caught; show the controls generously, not as a list | A flying can cannot be picked up (host rule too) and gives no prompt. While a catch press would work, the can sparkles (`CatchSparkle`, generated star mesh) and the Catch key glows. `ControlsBar` draws all controls as keycaps / pad buttons at the bottom, lit only while usable; the zone summary moved to the top |
+
+How the catch hint works: the host publishes each flight (`CanFlight`: start, velocity, network time; a new path after a bounce) and the owner computes the exact contact moment with `Core.CatchTiming`, using the same zone and window as the host. Measuring the velocity from the replicated movement was tried first and was wrong on clients (interpolation starts late and slow). The hint starts 0.05 s (`CatchHintMargin`) inside the window; on the host it lasts ~0.38 s for a lob. It assumes the player stands still and gets shorter with latency.
+
 Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (flyout, no stagger); aim at the cursor, release, the can lands on the marker's line. The release is now read from the held state, after one bridge-driven run missed the release event.
 
 ## Toolbox tiles (2026-12-25)
@@ -137,8 +141,8 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 
 ## Test status (last run)
 
-- EditMode: 93/93 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 13/13 passed (`Kadenz.Tests.PlayMode`), last run 2026-12-25. `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
+- EditMode: 98/98 passed (`Kadenz.Tests.EditMode`).
+- PlayMode: 14/14 passed (`Kadenz.Tests.PlayMode`), last run 2026-12-25. `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked

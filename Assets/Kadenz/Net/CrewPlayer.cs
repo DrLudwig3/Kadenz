@@ -58,6 +58,12 @@ namespace Kadenz.Net
         private bool _aiming;
         // Owner: the current aim follows the mouse instead of the movement direction.
         private bool _aimWithPointer;
+        // The catch hint starts this much (s) later than the window would allow, so a press at its very start
+        // still works with a frame hitch or network jitter.
+        private const float CatchHintMargin = 0.05f;
+
+        // Owner: earliest time a catch press counts again (the host applies the same cooldown).
+        private double _catchReadyAt = double.NegativeInfinity;
 
         /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
         public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
@@ -97,6 +103,15 @@ namespace Kadenz.Net
 
         /// <summary>Owner: the button for <paramref name="actionName"/> on the device used last.</summary>
         public string ButtonLabel(string actionName) => _input.ButtonLabel(actionName);
+
+        public bool UsesGamepad => _input.UsesGamepad;
+        public string MoveKeyLabel(string direction) => _input.MoveKeyLabel(direction);
+
+        /// <summary>Owner: what Interact would do right now, or null.</summary>
+        public string InteractHint { get; private set; }
+
+        /// <summary>Owner: pressing catch right now would catch a flying can.</summary>
+        public bool CanCatchNow { get; private set; }
 
         /// <summary>Black screen overlay 0..1 while the local player falls out (owner only).</summary>
         public float FadeAlpha { get; private set; }
@@ -206,6 +221,7 @@ namespace Kadenz.Net
                 TryDash(move.sqrMagnitude > 0.01f ? new Vector3(move.x, 0f, move.y) : transform.forward);
             }
 
+            UpdateCatchHint(now);
             UpdateInteraction();
 
             _motor.Tick(_aiming ? _input.Move * Tuning.AimMoveFactor : _input.Move, SoftPush(), Time.deltaTime, _aiming && _aimWithPointer);
@@ -243,6 +259,17 @@ namespace Kadenz.Net
             return true;
         }
 
+        /// <summary>Owner only: opens a catch, unless a missed one was just tried.</summary>
+        internal bool TryCatch()
+        {
+            var now = Time.timeAsDouble;
+            if (!IsOwner || IsCarrying || now < _catchReadyAt) return false;
+            _catchReadyAt = now + Tuning.CatchCooldown;
+            RequestCatchRpc();
+            _aim.FlashCatch(Tuning.CatchWindow);
+            return true;
+        }
+
         /// <summary>Walking into someone pushes both apart gently instead of blocking.</summary>
         private Vector3 SoftPush()
         {
@@ -272,7 +299,8 @@ namespace Kadenz.Net
             if (room == null) return;
 
             var position = transform.position;
-            var interactable = room.FindNearestInteractable(position, Tuning.InteractRange);
+            // While a can is about to arrive only the catch counts; a prompt would also cover the can.
+            var interactable = CanCatchNow ? null : room.FindNearestInteractable(position, Tuning.InteractRange);
             var interactableDistance = interactable != null ? FlatDistance(interactable.AnchorPosition, position) : float.MaxValue;
             // Hands full: nothing to pick up. Otherwise the nearer of can and interactable wins.
             CrewCan can = null;
@@ -282,9 +310,10 @@ namespace Kadenz.Net
                 if (can != null && canDistance > interactableDistance) can = null;
             }
 
+            InteractHint = can != null ? "Pick up" : interactable != null ? interactable.PromptText : null;
             var interactLabel = _input.ButtonLabel(PlayerInputReader.InteractAction);
-            if (can != null) room.TargetPrompt.Show(can.transform.position + Vector3.up * 0.55f, $"[{interactLabel}] Pick up");
-            else if (interactable != null) room.TargetPrompt.Show(interactable.PromptPosition, $"[{interactLabel}] {interactable.PromptText}");
+            if (can != null) room.TargetPrompt.Show(can.transform.position + Vector3.up * 0.55f, $"[{interactLabel}] {InteractHint}");
+            else if (interactable != null) room.TargetPrompt.Show(interactable.PromptPosition, $"[{interactLabel}] {InteractHint}");
             else room.TargetPrompt.Hide();
 
             if (_input.InteractPressed)
@@ -295,6 +324,45 @@ namespace Kadenz.Net
             if (IsCarrying && _input.UsePressed) RequestUseRpc();
             if (IsCarrying && _input.DropPressed) RequestDropRpc(HoldPoint.position);
             UpdateThrow();
+        }
+
+        /// <summary>
+        /// Owner: works out whether pressing catch now would catch a flying can (same zone and window as the host)
+        /// and lets that can sparkle.
+        /// </summary>
+        private void UpdateCatchHint(double now)
+        {
+            CanCatchNow = false;
+            var room = CrewRoom.Active;
+            if (room == null) return;
+            var ready = !IsCarrying && now >= _catchReadyAt;
+            foreach (var prop in room.Props)
+            {
+                if (!prop.TryGetComponent(out CrewCan can) || !can.IsSpawned || can.NetworkManager != NetworkManager) continue;
+                var catchable = ready && IsCatchable(can);
+                can.Can.ShowCatchable(catchable);
+                CanCatchNow |= catchable;
+            }
+        }
+
+        private bool IsCatchable(CrewCan can)
+        {
+            if (!can.IsFlying || can.IsHeld) return false;
+            var flight = can.Flight;
+            // When the press reaches the host: between now there (halfway between both clocks) and LocalTime,
+            // which includes NGO's safety buffer. Both ends have to work. On the host the clocks are equal.
+            var latest = NetworkManager.LocalTime.Time;
+            var earliest = 0.5 * (latest + NetworkManager.ServerTime.Time);
+            var from = Mathf.Max(0f, (float)(latest - flight.PathStartedAt));
+            var to = (float)(earliest - flight.PathStartedAt) + Tuning.CatchWindow - CatchHintMargin;
+
+            var offset = flight.Position - transform.position;
+            var view = new FlightView(new Vec2(offset.x, offset.z), offset.y,
+                new Vec2(flight.Velocity.x, flight.Velocity.z), flight.Velocity.y, flight.Kind == FlightKind.Lob);
+            if (!CatchTiming.TryTimeToContact(view, Tuning.ToCatchZone(), Physics.gravity.magnitude, can.Prop.Body.linearDamping,
+                    from, to, out var contact)) return false;
+            // The host ignores the thrower's own can at first.
+            return flight.Thrower != PlayerId || flight.PathStartedAt + contact - flight.LaunchedAt >= Tuning.ThrowerGrace;
         }
 
         /// <summary>
@@ -310,11 +378,7 @@ namespace Kadenz.Net
                     _aiming = true;
                     _aimWithPointer = _input.ThrowUsesPointer;
                 }
-                else
-                {
-                    RequestCatchRpc();
-                    _aim.FlashCatch(Tuning.CatchWindow);
-                }
+                else TryCatch();
             }
             // Bumped or otherwise lost the can while aiming.
             if (_aiming && !IsCarrying) _aiming = false;
@@ -355,7 +419,7 @@ namespace Kadenz.Net
             foreach (var prop in room.Props)
             {
                 var can = prop.GetComponent<CrewCan>();
-                if (can == null || !can.IsSpawned || can.IsHeld) continue;
+                if (can == null || !can.IsSpawned || can.IsHeld || can.IsFlying) continue;
                 var distance = FlatDistance(can.transform.position, position);
                 if (distance > Tuning.PickupRange || distance >= bestDistance) continue;
                 best = can;
@@ -373,8 +437,14 @@ namespace Kadenz.Net
 
         private void HidePrompts()
         {
+            InteractHint = null;
+            CanCatchNow = false;
             var room = CrewRoom.Active;
             if (room == null) return;
+            foreach (var prop in room.Props)
+            {
+                if (prop.TryGetComponent(out Can can)) can.ShowCatchable(false);
+            }
             room.TargetPrompt.Hide();
             _aiming = false;
             _aim.HideArc();
@@ -469,7 +539,12 @@ namespace Kadenz.Net
         }
 
         [Rpc(SendTo.Everyone)]
-        private void CaughtRpc() => _visuals.PlayCatchFlyout();
+        private void CaughtRpc()
+        {
+            _visuals.PlayCatchFlyout();
+            // As on the host: a successful catch allows the next one right away.
+            _catchReadyAt = double.NegativeInfinity;
+        }
 
         // ---------- owner side ----------
 

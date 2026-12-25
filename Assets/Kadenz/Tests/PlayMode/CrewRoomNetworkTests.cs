@@ -513,6 +513,30 @@ namespace Kadenz.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FlyingCan_CannotBePickedUp_AndCatchHintMeansThePressWorks()
+        {
+            var user = ServerCopyOf(ClientId(0));
+            var owner = CrewPlayer.FindFor(m_ClientNetworkManagers[0], user.PlayerId);
+            yield return LobCanAt(user);
+            var can = LooseCanOnHost();
+            _serverSession.HandlePickUp(user, can.NetworkObjectId);
+            Assert.That(user.IsCarrying, Is.False, "picked a flying can out of the air");
+            Assert.That(owner.CanCatchNow, Is.False, "the hint shows before a press would work");
+
+            yield return WaitForConditionOrTimeOut(() => owner.CanCatchNow || user.IsStaggered);
+            AssertOnTimeout("the catch hint never showed on the owner's client");
+            Assert.That(user.IsStaggered, Is.False, "hit before the hint showed");
+            Assert.That(owner.InteractHint, Is.Null, "something else is offered while the can can be caught");
+            // Pressed at the very start of the hint: the earliest press it promises to work.
+            Assert.That(owner.TryCatch(), Is.True, "the press was refused");
+            yield return WaitForConditionOrTimeOut(() => user.IsCarrying || user.IsStaggered);
+            AssertOnTimeout("the can never arrived");
+            Assert.That(user.IsCarrying, Is.True, "pressing catch when the hint showed did not catch the can");
+            yield return WaitForConditionOrTimeOut(() => !owner.CanCatchNow);
+            AssertOnTimeout("the hint stayed after the catch");
+        }
+
+        [UnityTest]
         public IEnumerator VendingMachine_LobbedCan_NotCaught_StaggersTheUser()
         {
             var user = ServerCopyOf(ClientId(0));

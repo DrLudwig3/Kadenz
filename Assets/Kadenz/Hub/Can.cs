@@ -13,6 +13,7 @@ namespace Kadenz.Hub
         [SerializeField] private DashableProp _prop;
         [SerializeField] private Transform _visual;
         [SerializeField] private Collider _collider;
+        [SerializeField] private CatchSparkle _sparkle;
         [Tooltip("Shown in the HUD while carried.")]
         [SerializeField] private string _displayName = "Can";
 
@@ -22,8 +23,12 @@ namespace Kadenz.Hub
         public string DisplayName => _displayName;
         public bool IsHeld => _holdPoint != null;
 
+        /// <summary>Local player only: the can sparkles while pressing catch would catch it.</summary>
+        public void ShowCatchable(bool catchable) => _sparkle.SetShown(catchable);
+
         private void OnEnable()
         {
+            _sparkle.SetShown(false);
             var room = CrewRoom.Active;
             if (room != null) room.NotifyDispensed(transform.position);
         }

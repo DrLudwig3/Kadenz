@@ -121,6 +121,14 @@ namespace Kadenz.Hub
         [Tooltip("How close (m) a player must be to an interaction anchor.")]
         [Min(0f)] public float InteractRange = 1.6f;
 
+        // A flying can touches a player between their ankles and just above the head.
+        private const float ContactMinHeight = 0.05f;
+        private const float ContactHeadroom = 0.2f;
+
+        public ContactZone ToHitZone() => new ContactZone(ThrowHitRadius, ContactMinHeight, PlayerHeight + ContactHeadroom);
+
+        public ContactZone ToCatchZone() => new ContactZone(CatchRadius, ContactMinHeight, PlayerHeight + ContactHeadroom);
+
         public BumpConfig ToPropHitConfig() => new BumpConfig(PropDashSpeed, 0f, PropHitRadius);
 
         public DispenserConfig ToDispenserConfig() => new DispenserConfig(VendingCooldown, MaxCans);

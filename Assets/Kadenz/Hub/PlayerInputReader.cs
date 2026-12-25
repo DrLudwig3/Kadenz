@@ -10,6 +10,7 @@ namespace Kadenz.Hub
     /// </summary>
     public sealed class PlayerInputReader : MonoBehaviour
     {
+        public const string DashAction = "Dash";
         public const string InteractAction = "Interact";
         public const string UseAction = "Use";
         public const string DropAction = "Drop";
@@ -51,7 +52,7 @@ namespace Kadenz.Hub
         {
             _map = _actions.FindActionMap("Crew", throwIfNotFound: true);
             _move = _map.FindAction("Move", throwIfNotFound: true);
-            _dash = _map.FindAction("Dash", throwIfNotFound: true);
+            _dash = _map.FindAction(DashAction, throwIfNotFound: true);
             _interact = _map.FindAction(InteractAction, throwIfNotFound: true);
             _use = _map.FindAction(UseAction, throwIfNotFound: true);
             _drop = _map.FindAction(DropAction, throwIfNotFound: true);
@@ -99,6 +100,23 @@ namespace Kadenz.Hub
             }
             // No device of that kind yet: fall back to the keyboard binding's text.
             return action.GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard"));
+        }
+
+        /// <summary>True while the device used last is a gamepad.</summary>
+        public bool UsesGamepad => _lastDevice is Gamepad && _lastDevice.added;
+
+        /// <summary>Name of the key for one direction ("up", "down", "left", "right") on the current keyboard layout.</summary>
+        public string MoveKeyLabel(string direction)
+        {
+            foreach (var binding in _move.bindings)
+            {
+                if (!binding.isPartOfComposite || binding.name != direction) continue;
+                var control = Keyboard.current != null ? InputControlPath.TryFindControl(Keyboard.current, binding.effectivePath) : null;
+                return control != null
+                    ? control.displayName
+                    : InputControlPath.ToHumanReadableString(binding.effectivePath, InputControlPath.HumanReadableStringOptions.OmitDevice);
+            }
+            return "?";
         }
 
         private void OnDisable()
