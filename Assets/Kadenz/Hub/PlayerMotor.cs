@@ -41,7 +41,8 @@ namespace Kadenz.Hub
         /// <summary>Advances movement by one frame.</summary>
         /// <param name="moveInput">Stick/WASD vector, magnitude up to 1, X = right, Y = forward.</param>
         /// <param name="extraVelocity">Velocity added on top, e.g. soft push from nearby players.</param>
-        public void Tick(Vector2 moveInput, Vector3 extraVelocity, float deltaTime)
+        /// <param name="keepFacing">Do not turn towards the movement (the facing is set by <see cref="Face"/>).</param>
+        public void Tick(Vector2 moveInput, Vector3 extraVelocity, float deltaTime, bool keepFacing = false)
         {
             Vector3 horizontal;
 
@@ -79,12 +80,15 @@ namespace Kadenz.Hub
             }
 
             var facing = IsDashing ? _dashDirection : _walkVelocity;
-            if (!_hasKnockback && facing.sqrMagnitude > 0.01f)
+            if (!keepFacing && !_hasKnockback && facing.sqrMagnitude > 0.01f)
             {
                 var target = Quaternion.LookRotation(facing, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, target, _tuning.TurnSpeedDegrees * deltaTime);
             }
         }
+
+        /// <summary>Turns to a flat, non-zero <paramref name="direction"/> at once.</summary>
+        public void Face(Vector3 direction) => transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
 
         /// <summary>Starts a dash along <paramref name="direction"/> (flattened), or the facing if it is zero.</summary>
         public bool StartDash(Vector3 direction)

@@ -33,7 +33,19 @@ namespace Kadenz.Hub
         public bool UsePressed => _active && _use.WasPressedThisFrame();
         public bool DropPressed => _active && _drop.WasPressedThisFrame();
         public bool ThrowPressed => _active && _throw.WasPressedThisFrame();
-        public bool ThrowReleased => _active && _throw.WasReleasedThisFrame();
+        // The held state, not the one-frame release event: a missed event must not leave the player aiming.
+        public bool ThrowHeld => _active && _throw.IsPressed();
+
+        /// <summary>True when Throw is operated from the keyboard, so the mouse (if there is one) sets the direction.</summary>
+        public bool ThrowUsesPointer => _active && Mouse.current != null && _throw.activeControl?.device is Keyboard;
+
+        /// <summary>Mouse position in screen pixels; only valid while a mouse is connected.</summary>
+        public bool TryGetPointerPosition(out Vector2 position)
+        {
+            var mouse = Mouse.current;
+            position = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+            return _active && mouse != null;
+        }
 
         private void Awake()
         {

@@ -272,6 +272,7 @@ namespace Kadenz.Net
             {
                 case ThrowContact.Catch:
                     GiveTo(player, can);
+                    player.SendCaught();
                     return true;
                 case ThrowContact.Hit:
                     var flat = new Vector3(velocity.x, 0f, velocity.z);

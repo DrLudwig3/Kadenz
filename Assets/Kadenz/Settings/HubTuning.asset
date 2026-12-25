@@ -36,7 +36,7 @@ MonoBehaviour:
   VendingLobTargetHeight: 1.3
   PickupRange: 1.1
   DropSpeed: 1.2
-  ThrowSpeed: 7
+  ThrowSpeed: 10.5
   ThrowLift: 2
   ThrowSpin: 10
   AimMoveFactor: 0.35

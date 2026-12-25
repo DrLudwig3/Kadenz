@@ -13,6 +13,7 @@ namespace Kadenz.Hub
         [SerializeField] private TextMesh _nameTag;
         [SerializeField] private TrailRenderer _trail;
         [SerializeField] private GameObject _dashReadyDot;
+        [SerializeField] private Flyout _catchFlyout;
         [Tooltip("Where a carried item sits (leans with the body).")]
         [SerializeField] private Transform _holdPoint;
 
@@ -42,6 +43,7 @@ namespace Kadenz.Hub
             _block = new MaterialPropertyBlock();
             _trail.emitting = false;
             _dashReadyDot.SetActive(false);
+            _catchFlyout.Init();
         }
 
         public void SetIdentity(string displayName, Color color)
@@ -60,6 +62,11 @@ namespace Kadenz.Hub
             if (_visualRoot.activeSelf == hidden) _visualRoot.SetActive(!hidden);
             if (hidden) _trail.Clear();
         }
+
+        public bool IsCatchFlyoutPlaying => _catchFlyout.IsPlaying;
+
+        /// <summary>"Catch!" rising over the player after a successful catch.</summary>
+        public void PlayCatchFlyout() => _catchFlyout.Play();
 
         public void SetDashing(bool dashing) => _trail.emitting = dashing;
 

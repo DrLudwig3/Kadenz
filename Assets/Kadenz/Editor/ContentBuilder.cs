@@ -200,10 +200,16 @@ namespace Kadenz.Editor
             trail.receiveShadows = false;
             trail.emitting = false;
 
-            // Shown over the local player's head while a dash is available.
+            // Shown to the local player while a dash is available. Floats above the name tag so it does not look like part of the figure.
             var dashReady = Primitive(PrimitiveType.Sphere, "DashReadyDot", visual.transform,
-                new Vector3(0f, tuning.PlayerHeight + 0.25f, 0f), Vector3.one * 0.14f, Mat("M_UiBar"), collider: false);
+                new Vector3(0f, tuning.PlayerHeight + 1.35f, 0f), Vector3.one * 0.14f, Mat("M_UiBar"), collider: false);
             dashReady.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+            var catchText = Label("CatchFlyout", visual.transform, new Vector3(0f, tuning.PlayerHeight + 1.6f, 0f), 0.09f);
+            catchText.text = "Catch!";
+            catchText.color = new Color(1f, 0.85f, 0.3f);
+            var catchFlyout = catchText.gameObject.AddComponent<Flyout>();
+            Assign(catchFlyout, "_text", catchText);
 
             // Local aiming aid (dots along the predicted flight, landing marker) and the catch disc.
             // Outside Visual so it neither leans nor shrinks with the body; positions are set in world space.
@@ -237,6 +243,7 @@ namespace Kadenz.Editor
             Assign(visuals, "_nameTag", nameTag);
             Assign(visuals, "_trail", trail);
             Assign(visuals, "_dashReadyDot", dashReady);
+            Assign(visuals, "_catchFlyout", catchFlyout);
             Assign(visuals, "_holdPoint", holdPoint.transform);
             Assign(crew, "_motor", motor);
             Assign(crew, "_input", input);

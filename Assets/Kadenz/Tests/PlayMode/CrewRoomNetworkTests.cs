@@ -441,6 +441,9 @@ namespace Kadenz.Tests.PlayMode
                 return seen.IsCarrying && seen.CarriedObjectId == canId;
             }));
             AssertOnTimeout("the catcher does not hold the can on every instance");
+            yield return WaitForConditionOrTimeOut(() => System.Array.TrueForAll(m_NetworkManagers, nm =>
+                CrewPlayer.FindFor(nm, target.PlayerId).IsCatchFlyoutPlaying));
+            AssertOnTimeout("the catch flyout did not show on every instance");
             Assert.That(target.IsStaggered, Is.False, "a catch must not stagger");
         }
 

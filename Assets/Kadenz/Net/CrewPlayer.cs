@@ -56,6 +56,8 @@ namespace Kadenz.Net
         private float _respawnYaw;
         // Owner: the throw button is held with a can in hand.
         private bool _aiming;
+        // Owner: the current aim follows the mouse instead of the movement direction.
+        private bool _aimWithPointer;
 
         /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
         public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
@@ -80,6 +82,7 @@ namespace Kadenz.Net
         public bool IsFalling => _falling.Value;
         public bool IsCarrying => _carried.Value != NothingCarried;
         public ulong CarriedObjectId => _carried.Value;
+        internal bool IsCatchFlyoutPlaying => _visuals.IsCatchFlyoutPlaying;
         public Transform HoldPoint => _visuals.HoldPoint;
 
         /// <summary>Name of the carried item for the HUD, or null when the hands are empty.</summary>
@@ -205,7 +208,7 @@ namespace Kadenz.Net
 
             UpdateInteraction();
 
-            _motor.Tick(_aiming ? _input.Move * Tuning.AimMoveFactor : _input.Move, SoftPush(), Time.deltaTime);
+            _motor.Tick(_aiming ? _input.Move * Tuning.AimMoveFactor : _input.Move, SoftPush(), Time.deltaTime, _aiming && _aimWithPointer);
 
             if (_dashing.Value != _motor.IsDashing) _dashing.Value = _motor.IsDashing;
             if (_staggered.Value != _motor.IsStaggered) _staggered.Value = _motor.IsStaggered;
@@ -295,14 +298,18 @@ namespace Kadenz.Net
         }
 
         /// <summary>
-        /// Owner: hold Throw with a can to aim (flight preview), release to throw along the facing. With empty
-        /// hands, pressing Throw opens a short catch window for a can flying at you.
+        /// Owner: hold Throw with a can to aim (flight preview), release to throw along the facing. On
+        /// keyboard and mouse the body faces the cursor while aiming; on a gamepad it follows the stick. With empty hands, pressing Throw opens a short catch window for a can flying at you.
         /// </summary>
         private void UpdateThrow()
         {
             if (_input.ThrowPressed)
             {
-                if (IsCarrying) _aiming = true;
+                if (IsCarrying)
+                {
+                    _aiming = true;
+                    _aimWithPointer = _input.ThrowUsesPointer;
+                }
                 else
                 {
                     RequestCatchRpc();
@@ -317,7 +324,8 @@ namespace Kadenz.Net
                 _aim.HideArc();
                 return;
             }
-            if (_input.ThrowReleased)
+            if (_aimWithPointer) FacePointer();
+            if (!_input.ThrowHeld)
             {
                 _aiming = false;
                 _aim.HideArc();
@@ -327,6 +335,13 @@ namespace Kadenz.Net
             }
             var velocity = transform.forward * Tuning.ThrowSpeed + Vector3.up * Tuning.ThrowLift;
             _aim.ShowArc(HoldPoint.position, velocity, Physics.gravity.magnitude, CarriedDamping(), transform.position.y);
+        }
+
+        private void FacePointer()
+        {
+            var view = Camera.main;
+            if (view == null || !_input.TryGetPointerPosition(out var pointer)) return;
+            if (PointerAim.TryGetDirection(view.ScreenPointToRay(pointer), transform.position, out var direction)) _motor.Face(direction);
         }
 
         private float CarriedDamping() =>
@@ -384,6 +399,9 @@ namespace Kadenz.Net
             _hostDash.Cancel(now);
             KnockbackRpc(new Vector2(knockback.InitialVelocity.X, knockback.InitialVelocity.Z), knockback.Duration);
         }
+
+        /// <summary>Host: this player caught a flying can; everyone sees the flyout.</summary>
+        internal void SendCaught() => CaughtRpc();
 
         internal void SendTeleport(Vector3 position, float yawDegrees) => TeleportRpc(position, yawDegrees);
 
@@ -449,6 +467,9 @@ namespace Kadenz.Net
         {
             if (Session != null) Session.RequestReturn(this);
         }
+
+        [Rpc(SendTo.Everyone)]
+        private void CaughtRpc() => _visuals.PlayCatchFlyout();
 
         // ---------- owner side ----------
 
