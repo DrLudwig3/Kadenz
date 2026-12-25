@@ -42,6 +42,7 @@ PROGRESS.md     current status — update it constantly
 - Game rules live in `Kadenz.Core` as plain C# with injected time (an `IClock`/delta-time parameter), so they are deterministic and unit-testable. Unity/NGO code only translates between the engine and Core.
 - Networking: the **host decides** zone occupancy, flow state, dash cooldown validity and bump outcomes. Clients send *requests* (RPCs); the host validates through Core and replicates results (`NetworkVariable`, `ClientRpc`). Keep NGO calls inside `Kadenz.Net` and thin component wrappers, so the netcode could be swapped later.
 - Reference things through `[SerializeField]` fields, not `Find`/`GetComponent` at runtime where avoidable. No singletons except where NGO requires.
+- Entering Play mode does **not** reload scripts (domain reload is off, for speed): reset mutable statics in a `[RuntimeInitializeOnLoadMethod(SubsystemRegistration)]` method and always unsubscribe from static events.
 - Small classes, clear names, no speculative abstractions. Comment only what is not obvious from the code.
 - No magic numbers for gameplay values: put them in a `ScriptableObject` config (e.g. `HubTuning`: dash speed/duration/cooldown, bump impulse, stagger time, countdown seconds, zone size).
 - Placeholder art only: primitives, ProBuilder shapes, capsules. Final art swaps in later via prefab variants, so keep visuals on separate child objects from logic.

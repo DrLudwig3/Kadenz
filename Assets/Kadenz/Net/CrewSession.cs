@@ -54,6 +54,10 @@ namespace Kadenz.Net
         private static readonly Dictionary<NetworkManager, CrewSession> s_byManager = new Dictionary<NetworkManager, CrewSession>();
         private NetworkManager _registeredWith;
 
+        // Entering Play mode does not reload scripts in this project, so statics survive from the last run.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => s_byManager.Clear();
+
         /// <summary>The session of the running game (the game has one network manager).</summary>
         public static CrewSession Current => For(NetworkManager.Singleton);
 

@@ -84,11 +84,12 @@ namespace Kadenz.Net
 
         private void OnDestroy()
         {
+            // Static event: must go even if the network manager was destroyed first.
+            Application.wantsToQuit -= OnWantsToQuit;
             if (_networkManager == null) return;
             _networkManager.OnServerStarted -= OnServerStarted;
             _networkManager.OnClientStopped -= OnClientStopped;
             _networkManager.OnClientDisconnectCallback -= OnClientDisconnect;
-            Application.wantsToQuit -= OnWantsToQuit;
         }
 
         public bool StartHost(ushort port)

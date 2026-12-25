@@ -65,6 +65,10 @@ namespace Kadenz.Net
         // Owner: earliest time a catch press counts again (the host applies the same cooldown).
         private double _catchReadyAt = double.NegativeInfinity;
 
+        // Entering Play mode does not reload scripts in this project, so statics survive from the last run.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => s_byManager.Clear();
+
         /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
         public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
 

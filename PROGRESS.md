@@ -103,6 +103,7 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 - Builds: `Kadenz.Editor.BuildScript.BuildAndReport(true|false)` (dev | release) via `script eval`.
 - Two-player run: Play mode (starts from `Boot`), `StartHost(7777)` via eval, then `Builds/WindowsDev/Kadenz.exe -kadenz-join 127.0.0.1`. The dev build carries the Pipeline runtime server: drive it with `unity command script eval --runtime Kadenz.exe` (reflection only; game assemblies are not referenced there).
 - A command that hangs usually means a modal dialog in the Editor.
+- Domain reload on entering Play mode is off since 2026-12-25 (`EditorSettings`: `DisableDomainReload`; scene reload stays on): Play mode is ready in ~1.4 s instead of ~9.8 s. Statics are reset in `ResetStatics` methods. If something odd survives between Play sessions, turn it off under Project Settings > Editor to compare.
 
 ## Assumptions (decided without asking)
 
