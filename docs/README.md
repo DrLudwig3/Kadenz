@@ -3,7 +3,9 @@
 | File | Purpose |
 |---|---|
 | `GAME_BRIEF.md` | Short English brief: what the game is (start here) |
-| `slice-0-crew-room.md` | **Binding spec for the current work** (slice 0, networked crew room) |
+| `slice-0-crew-room.md` | Spec of slice 0, networked crew room (built; playtest pending) |
+| `slice-1-sequence-core.md` | Spec of slice 1, token/sequence engine and editor lab (**next**, draft) |
+| `slice-2-pilot-greybox.md` | Spec of slice 2, single-player pilot greybox (after slice 1, draft) |
 | `ART_BIBLE_AND_PROMPTS.md` | Art direction, style rules, image-generation prompts, 3D asset guidelines |
 | `PARKING_LOT.md` | Working agreements and parked questions |
 | `SETUP_CHECKLIST.md` | One-time setup for the human before the agent starts |

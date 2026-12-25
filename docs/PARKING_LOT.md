@@ -32,5 +32,6 @@
 | Cans: catch timing online, aim assist, drink effect | Hits and catches are decided by the host on its view of the can, and the catch press reaches it half a round trip late, while the client sees the can late too. Fine on LAN; online the window may need to open "in the past" (host keeps a short hit grace) or be client-predicted. Others do not see someone's catch attempt (disc is local). Open: soft aim assist towards players, and whether drinking does anything fun | First online playtest / WP9 (teacup throw is the same mechanic) |
 | Unreachable items | Items are "lost" only when they fall below the room. Items stuck somewhere nobody can reach are not detected yet; protected items (tokens) will need that | Tokens / engineering scene |
 | More kickable props | Only stools are physics props. Crates/teacups could reuse `DashableProp` (network object + rigidbody under `Props`) | Layout pass / WP9 teacup |
+| Firing direction sockets | The ship always fires forward. Owner's idea: sockets on the engineer's side that define sideways shots; alternatively only certain abilities change the direction | Engineering space (slice 3) |
 | Real HUD/UI | IMGUI placeholders for host/join, HUD, mission stub; legacy TextMesh labels. Replace with UI Toolkit/uGUI + proper fonts | Menus / lobby UI |
 

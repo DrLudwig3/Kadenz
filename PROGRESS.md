@@ -1,9 +1,11 @@
-# PROGRESS — Kadenz slice 0
+# PROGRESS — Kadenz
 
 *Read this together with `.claude/CLAUDE.md`. A fresh session must be able to continue from this file alone.*
 
 ## Status
 
+- **Next:** specs for slice 1 (`docs/slice-1-sequence-core.md`) and slice 2 (`docs/slice-2-pilot-greybox.md`) are drafted (2026-12-26) and the owner's three answers are worked in (once per occurrence, forward fire, partial-state networking); waiting for the go. No code yet. After approval: branch `slice-1`, start S1-WP1.
+- **Slice 0:** treated as done by the owner (2026-12-26); the two-person playtest is still to come.
 - **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1", plus the requested crew room toys (vending machine, carrying, drinking, throwing, catching). Waiting for the next playtest.
 - **History and reasons:** `docs/design/DECISION_LOG.md` records every request, decision and lesson learned (planning and implementation).
 - **Branch:** `slice-0` (pushed to `origin`)
@@ -162,6 +164,7 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 
 ## Next steps
 
+- Owner reviews the two specs, then S1-WP1.
 - Second playtest: feedback round 1 (lean look, dot, stools, balcony fall) and the cans (vending machine lob + catch practice, prompts, HUD, throw/aim, hits, catch). Feed tuning feedback into `HubTuning.asset`.
 - Stretch WP9 (teacup throw) is largely covered by the can throw; a teacup would reuse `DashableProp` + `CanSupply`'s carry/throw path.
 

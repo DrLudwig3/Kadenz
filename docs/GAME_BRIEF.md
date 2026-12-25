@@ -1,6 +1,6 @@
 # Kadenz — Game Brief (for the implementing agent)
 
-*Working title. This brief gives context; the binding spec for the current work is `slice-0-crew-room.md`.*
+*Working title. This brief gives context; the binding spec is the active slice's file (see `.claude/CLAUDE.md`).*
 
 ## The idea in one paragraph
 

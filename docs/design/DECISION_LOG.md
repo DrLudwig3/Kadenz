@@ -188,6 +188,22 @@ Measured with the Editor as the only host: hit at 0.83 s; catch pressed at 0.55 
 
 The design export from the separate planning conversation (concept, implementation plan, decision log, art bible, docs index) was added under `docs/` and `docs/design/`. Files the export also contained in an older state (`CLAUDE.md`, `PROGRESS.md`, `docs/PARKING_LOT.md`, `.gitignore`) were **not** overwritten, because the repository versions are newer. The implementation part of this log was written from the session history at the user's request.
 
+## 26.12.2026 — Slices 1 and 2 prepared
+
+| Decision | Reason |
+|---|---|
+| Slice 0 is treated as done; its two-person playtest follows soon (owner) | It does not block the sequence engine |
+| Specs drafted for slice 1 (sequence core) and slice 2 (pilot greybox); **not yet approved** | The owner asked to prepare phase 2, which fires abilities through the phase 1 engine |
+| Starter library uses `R H A L L` / `L L A H R` instead of the concept's `R A L L` / `L L A R` | The concept's version contains `R A L`, against its own infix rule |
+
+**Owner's answers (same day):**
+
+| Decision | Reason |
+|---|---|
+| An ability fires **once per occurrence** (resolves C2) | Rewards dense building |
+| The ship **always fires forward**; single abilities may change that, or later sockets on the engineer's side | Owner's choice; sockets are parked |
+| **Networking always works**, so slice 2 is networked; sharing **partial state** is enough (loadout to the pilot; terrain and hits to the engineer) | Owner's choice. Proposed consequence: the pilot's machine simulates the combat, which avoids input delay and prediction; if the pilot drops out, the mission ends |
+
 ## Lessons learned (technical)
 
 - **Unity primitives:** the cylinder primitive's collider is a capsule; use flat convex colliders for anything players can run into.

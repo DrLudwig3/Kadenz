@@ -6,7 +6,7 @@ Instructions for Claude Code working in this repository. Read this file first, e
 
 **Kadenz** (working title) is an online co-op game for 2+ players, built in Unity. One player is the **pilot** (top-down ship shooter), the others are **engineers** (3D, walking on bridges, physically carrying "tokens" into slots to build the token sequences that trigger the pilot's abilities). Tone: playful party co-op in a Victorian steampunk zeppelin, with Overcooked-style chaos (dash, bump, throw).
 
-Read `docs/GAME_BRIEF.md` for the full picture. **Current focus: Slice 0 — networked crew room** (`docs/slice-0-crew-room.md`). Do not build anything outside that slice.
+Read `docs/GAME_BRIEF.md` for the full picture. **Current focus: Slice 1 — sequence core** (`docs/slice-1-sequence-core.md`), then Slice 2 — pilot greybox (`docs/slice-2-pilot-greybox.md`). Both specs are drafts: do not start a slice before the owner has approved its spec. Slice 0 (`docs/slice-0-crew-room.md`) is treated as done; its human playtest is still pending. Do not build anything outside the active slice.
 
 ## 2. Tech stack (decided)
 
@@ -19,7 +19,7 @@ Read `docs/GAME_BRIEF.md` for the full picture. **Current focus: Slice 0 — net
 | Language | C#, namespaces `Kadenz.*`. |
 | Platform | PC first. |
 
-Allowed packages for slice 0: URP, Input System, Netcode for GameObjects, Unity Transport, Test Framework, ProBuilder, Multiplayer Play Mode (optional), Unity Pipeline (`com.unity.pipeline`, the editor bridge driven by the `unity` CLI), Cheat Console (`com.jonasfoerster.cheatconsole`, the owner's own package, git URL pinned to a tag). Anything else: ask first.
+Allowed packages: URP, Input System, Netcode for GameObjects, Unity Transport, Test Framework, ProBuilder, Multiplayer Play Mode (optional), Unity Pipeline (`com.unity.pipeline`, the editor bridge driven by the `unity` CLI), Cheat Console (`com.jonasfoerster.cheatconsole`, the owner's own package, git URL pinned to a tag). Anything else: ask first.
 
 ## 3. Repository layout
 
@@ -41,6 +41,7 @@ PROGRESS.md     current status — update it constantly
 
 - Game rules live in `Kadenz.Core` as plain C# with injected time (an `IClock`/delta-time parameter), so they are deterministic and unit-testable. Unity/NGO code only translates between the engine and Core.
 - Networking: the **host decides** zone occupancy, flow state, dash cooldown validity and bump outcomes. Clients send *requests* (RPCs); the host validates through Core and replicates results (`NetworkVariable`, `ClientRpc`). Keep NGO calls inside `Kadenz.Net` and thin component wrappers, so the netcode could be swapped later.
+- **Exception, missions (slice 2 on):** the pilot's machine simulates the combat and shares only partial state (loadout in; terrain, activations, hits and status out). The host owns the loadout. See `docs/slice-2-pilot-greybox.md` section 3.
 - Reference things through `[SerializeField]` fields, not `Find`/`GetComponent` at runtime where avoidable. No singletons except where NGO requires.
 - Entering Play mode does **not** reload scripts (domain reload is off, for speed): reset mutable statics in a `[RuntimeInitializeOnLoadMethod(SubsystemRegistration)]` method and always unsubscribe from static events.
 - Small classes, clear names, no speculative abstractions. Comment only what is not obvious from the code.
@@ -61,12 +62,12 @@ PROGRESS.md     current status — update it constantly
 
 ## 6. How to work (process)
 
-1. Work **one work package (WP) at a time**, in the order given in `docs/slice-0-crew-room.md`. A WP is done only when its "Done when" criterion is met, all tests pass and the console is clean.
+1. Work **one work package (WP) at a time**, in the order given in the active slice's spec. A WP is done only when its "Done when" criterion is met, all tests pass and the console is clean.
 2. Keep `PROGRESS.md` current: which WP is active, what is done, assumptions, known issues, next steps. A fresh session must be able to continue from it alone.
-3. **Commit after each WP** (and at sensible points inside big ones) on branch `slice-0`. Message: short imperative summary + `WPn:` prefix. Never force-push, never rewrite history, never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `TestResults/` or build output.
+3. **Commit after each WP** (and at sensible points inside big ones) on the active slice's branch (`slice-1`, `slice-2`, each branched from the previous one). Message: short imperative summary + `S1-WPn:` / `S2-WPn:` prefix. Never force-push, never rewrite history, never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `TestResults/` or build output.
 4. **Do not interrupt the human with detail questions.** If something small is unspecified, pick the simplest reasonable option, note it under "Assumptions" in `PROGRESS.md`, and move on. Add genuinely later-relevant questions to `docs/PARKING_LOT.md`. Ask the human only when blocked (missing access, a package that will not install, a decision that changes the architecture).
-5. **Human checkpoints:** after WP3 (movement/dash feel), WP5 (bump feel) and WP6 (full flow) stop and tell the human exactly how to run the game and what to look at. If possible, include a short description of what you tested yourself. You cannot judge look and feel: do not claim it is "fun" or "feels good".
-6. Do not do anything outside the slice (no menus, combat, sequence engine, final art, audio, lobby UI).
+5. **Human checkpoints:** at the checkpoints named in the active slice's spec stop and tell the human exactly how to run the game and what to look at. If possible, include a short description of what you tested yourself. You cannot judge look and feel: do not claim it is "fun" or "feels good".
+6. Do not do anything outside the slice (see its "Out of scope" list; no menus, final art, audio, lobby UI).
 
 ## 7. Safety and hygiene
 
@@ -76,6 +77,6 @@ PROGRESS.md     current status — update it constantly
 - No binary art assets yet (no FBX/PNG/PSD/audio). Git LFS is not set up. If you need a texture, generate it procedurally or use a flat colour.
 - If a test is flaky, fix the cause. Don't delete or loosen tests to make them pass.
 
-## 8. Definition of done for slice 0
+## 8. Definition of done for a slice
 
-All 11 acceptance criteria in `docs/slice-0-crew-room.md` pass, `PROGRESS.md` is current, the README-style hand-off (WP8) exists, and a human has reviewed the three checkpoints.
+All acceptance criteria in the slice's spec pass, `PROGRESS.md` and `README.md` are current, and a human has reviewed its checkpoints.
