@@ -1,0 +1,7 @@
+{
+  "name": "Kadenz",
+  "icon": "gamepad",
+  "color": "#b87333",
+  "description": "Online co-op zeppelin game (Unity, Netcode for GameObjects)",
+  "order": 21
+}

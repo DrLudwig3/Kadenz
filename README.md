@@ -112,6 +112,10 @@ With the Editor closed (replace `<UnityExe>`):
 
 `Packages/manifest.json` lists NGO under `testables` so its integration-test helpers compile; the Test Runner therefore also lists NGO's own tests. Filter by the `Kadenz.Tests.*` assemblies.
 
+## Toolbox tiles
+
+`toolbox/KadenzScripts.cs` adds a "Kadenz" scope to the owner's Toolbox (touch display / `http://127.0.0.1:47821`), compiled when saved: **Start dev session** (Unity + the Claude session "Kadenz Unity"), **Project folder**, **Multiplayer game** (2-4 connected players from the release build, port 7778), **Join the Editor** (one client to the Editor's host, port 7777), **EditMode tests**, **PlayMode tests** (both need the open, stopped Editor), **Git status**. The Play tiles use `Builds/Windows` and say so when that build is older than the code.
+
 ## Known issues / limits
 
 - A client that **crashes** (no clean quit) is noticed by the host only after Unity Transport's timeout (~30 s). Clean quits and the Disconnect button are immediate.

@@ -73,6 +73,10 @@ Self-tested (throwing): PlayMode `Can_Thrown_FliesAlongFacing_SeenByEveryone`, `
 
 Self-tested: prompts per range and device (virtual Xbox/DualShock/DualSense layouts), carry/drop/drink/trash lifecycle on host + 2 clients (PlayMode `Can_PickUpDropAndDrink_SeenByEveryone_TrashDisappears`), the client's prompt only on the client (Editor host + dev client), stool overboard back home after 5 s, can overboard removed.
 
+## Toolbox tiles (2026-12-25)
+
+`toolbox/` holds the owner's Toolbox tiles (see README "Toolbox tiles"). By the owner's choice there are no separate Unity/Claude tiles and no build tiles (builds are made in Unity). Self-tested: 2 and 4 local players connected; client joined an Editor host; both test tiles green (88/88, 13/13); tests refuse to run in Play mode.
+
 ## How Claude drives the Editor
 
 - **The user plays in the same Editor.** Check `unity command editor status` (playMode) before recompiling, rebuilding content, building or starting/stopping Play mode. If port 7777 is stuck after a broken session, test on 7778.
