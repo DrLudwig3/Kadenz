@@ -114,7 +114,7 @@ With the Editor closed (replace `<UnityExe>`):
 
 ## Toolbox tiles
 
-`toolbox/KadenzScripts.cs` adds a "Kadenz" scope to the owner's Toolbox (touch display / `http://127.0.0.1:47821`), compiled when saved: **Start dev session** (Unity + the Claude session "Kadenz Unity"), **Project folder**, **Multiplayer game** (2-4 connected players from the release build, port 7778), **Join the Editor** (one client to the Editor's host, port 7777), **EditMode tests**, **PlayMode tests** (both need the open, stopped Editor), **Git status**. The Play tiles use `Builds/Windows` and say so when that build is older than the code.
+`toolbox/KadenzScripts.cs` adds a "Kadenz" scope to the owner's Toolbox (touch display / `http://127.0.0.1:47821`), compiled when saved: **Start dev session** (Unity + the Claude session "Kadenz Unity"), **Project folder**, **Multiplayer game** (2-4 connected players from the release build, port 7778), **Join the Editor** (one client to the Editor's host, port 7777), **EditMode tests**, **PlayMode tests** (both need the open, stopped Editor), **Git status**. The Play tiles use `Builds/Windows`; when that build is older than the code, a warning popup asks before anything starts (OK = start anyway, Cancel = do not start).
 
 ## Known issues / limits
 

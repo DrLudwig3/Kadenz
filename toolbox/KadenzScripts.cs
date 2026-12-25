@@ -37,13 +37,14 @@ public static class KadenzScripts
     public static async Task<ScriptResult> MultiplayerGame(ScriptContext ctx, [Param(Label = "Players", Min = 2, Max = 4)] int players = 2)
     {
         if (UdpPortInUse(LocalGamePort)) return ScriptResult.Fail("a local game is already running, close it first");
+        if (!await ConfirmIfOutdated(ctx)) return ScriptResult.Fail(NotStarted);
 
         var screen = WindowPlacement.PrimaryWorkArea();
         // Quarters are close to 16:9; a taller window would cut off the sides of the room.
         await StartPlayer(ctx, $"-kadenz-host -kadenz-port {LocalGamePort}", "host", screen.Cell(2, 2, 0, 0));
         for (var i = 1; i < players; i++)
             await StartPlayer(ctx, $"-kadenz-join 127.0.0.1 -kadenz-port {LocalGamePort}", $"client{i}", screen.Cell(2, 2, i / 2, i % 2));
-        return ScriptResult.Ok($"{players} players started{StaleNote(ctx)}");
+        return ScriptResult.Ok($"{players} players started");
     }
 
     [ToolboxScript("Join the Editor", Group = "Play", Icon = "link", Kind = ScriptKind.Launch, Order = 2,
@@ -51,8 +52,9 @@ public static class KadenzScripts
     public static async Task<ScriptResult> JoinEditor(ScriptContext ctx)
     {
         if (!UdpPortInUse(EditorPort)) return ScriptResult.Fail("nobody is hosting: press Play, then Host in the Editor");
+        if (!await ConfirmIfOutdated(ctx)) return ScriptResult.Fail(NotStarted);
         await StartPlayer(ctx, $"-kadenz-join 127.0.0.1 -kadenz-port {EditorPort}", "editor-client", WindowPlacement.PrimaryWorkArea().Cell(2, 2, 0, 1));
-        return ScriptResult.Ok($"client started{StaleNote(ctx)}");
+        return ScriptResult.Ok("client started");
     }
 
     // ---- Checks --------------------------------------------------------------------------------
@@ -149,15 +151,32 @@ public static class KadenzScripts
             $"-screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile \"{ctx.ProjectPath("Builds", $"toolbox_{log}.log")}\" {role}",
             place: place, windowClass: "UnityWndClass", windowTimeout: TimeSpan.FromSeconds(30));
 
-    /// <summary>Says so when game code or content changed after the build was made.</summary>
-    static string StaleNote(ScriptContext ctx)
+    const string NotStarted = "not started: the build is outdated";
+
+    /// <summary>
+    /// Warns in a popup when game code or content changed after the build was made. False when the owner
+    /// cancels it (or does not answer within two minutes).
+    /// </summary>
+    static async Task<bool> ConfirmIfOutdated(ScriptContext ctx)
     {
         // Kadenz.exe itself is a copied stub; the data folder is what a build rewrites.
         var data = Path.Combine(Path.GetDirectoryName(PlayerExe(ctx))!, "Kadenz_Data");
         var built = Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Max(File.GetLastWriteTimeUtc);
         var changed = new DirectoryInfo(ctx.ProjectPath("Assets", "Kadenz")).EnumerateFiles("*", SearchOption.AllDirectories)
             .Where(f => !f.FullName.Contains(@"\Tests\") && !f.FullName.Contains(@"\Editor\")).Max(f => f.LastWriteTimeUtc);
-        return changed > built ? ", but the build is older than the code" : "";
+        if (changed <= built) return true;
+
+        ctx.Log($"outdated build: built {built.ToLocalTime():g}, last change {changed.ToLocalTime():g}");
+        ctx.Status("outdated build, waiting for your answer");
+        var text = "This game build is outdated: the latest changes are not in it.\n\n"
+            + $"Built:  {built.ToLocalTime():dd.MM.yyyy HH:mm}\nLast change:  {changed.ToLocalTime():dd.MM.yyyy HH:mm}\n\n"
+            + "To update it, in Unity: Kadenz > Build > Windows Player.\n\nStart the outdated version anyway?";
+        // 1 = OK/Cancel, 48 = warning icon, 256 = Cancel is the default, 4096 = on top of all windows. Returns 1 for OK.
+        const int started = 42;    // unlike 1, never the exit code of a PowerShell error
+        var script = $"$ProgressPreference = 'SilentlyContinue'; if ((New-Object -ComObject WScript.Shell).Popup('{text}', 120, 'Kadenz: outdated build', {1 + 48 + 256 + 4096}) -eq 1) {{ exit {started} }}";
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        var answer = await ctx.CaptureAsync("powershell.exe", $"-NoProfile -NonInteractive -EncodedCommand {encoded}");
+        return answer.ExitCode == started;
     }
 
     static bool UdpPortInUse(int port)

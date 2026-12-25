@@ -90,7 +90,7 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 
 ## Toolbox tiles (2026-12-25)
 
-`toolbox/` holds the owner's Toolbox tiles (see README "Toolbox tiles"). By the owner's choice there are no separate Unity/Claude tiles and no build tiles (builds are made in Unity). Self-tested: 2 and 4 local players connected; client joined an Editor host; both test tiles green (88/88, 13/13); tests refuse to run in Play mode.
+`toolbox/` holds the owner's Toolbox tiles (see README "Toolbox tiles"). By the owner's choice there are no separate Unity/Claude tiles and no build tiles (builds are made in Unity). Self-tested: 2 and 4 local players connected; client joined an Editor host; both test tiles green (88/88, 13/13); tests refuse to run in Play mode. The Play tiles ask in a warning popup before starting a build older than the code (Cancel, OK and the no-popup case tested).
 
 ## How Claude drives the Editor
 
