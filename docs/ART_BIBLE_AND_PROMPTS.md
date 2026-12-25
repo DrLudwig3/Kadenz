@@ -17,6 +17,10 @@ A Victorian-era, steam-powered airship (zeppelin) drifting through the clouds at
 5. **Lighting.** Warm gaslight pools, golden-hour light through windows, soft shadows, gentle volumetric steam. Never dark or murky.
 6. **Avoid:** grimdark/sooty, photorealism, cyberpunk neon, modern tech, horror, readable text/logos (leave signs blank).
 
+### Ship silhouette
+
+The ship hangs from **several big balloons that are usually larger than the gondola underneath**. Seen from above (the pilot's view), the balloons cover most of the gondola and **define the ship's silhouette**. Number, size, shape and arrangement of the balloons are therefore the main way to make a ship recognisable; balloon colour and pattern come second. Gondola parts such as propellers, fins or a bow may stick out at the edges to show the direction of flight.
+
 ## 3. Crew Room Description
 
 Playable floor about 12 × 8 m (generous for 2–4 players, room to run, dash and bump). The room is modular and can be widened later (lobby).
@@ -29,7 +33,7 @@ Playable floor about 12 × 8 m (generous for 2–4 players, room to run, dash an
 | **Cockpit lift (right)** | Ornate brass-cage elevator with a folding gate, glass lamp on top, brass floor plate in front | **Pilot position** |
 | **Pipe-post stations (back wall)** | Pneumatic tube terminals with brass canisters | Future item transport |
 | **Windows** | Large round windows with clouds, a spinning propeller blur, a far-off airship | Atmosphere, sells the setting |
-| **Ceiling (cut away)** | Wooden ribs, hint of the canvas balloon envelope above, hanging gas lamps | Atmosphere |
+| **Ceiling (cut away)** | Wooden ribs, hint of the big canvas balloons above, hanging gas lamps | Atmosphere |
 | **Throwable props** | Teacups, books, hats, small crates, cushions, kettle, globe, wrench, plant pot, brass ice-box, suitcases | Chaos |
 | **Bumpable furniture** | Stools, ottoman, tea trolley | Mild inconvenience |
 
@@ -51,7 +55,44 @@ For environment prompts also add `people, characters`.
 ### 4.3 Style reference sheet (generate first, approve before anything else)
 
 > PROMPT — STYLE SHEET
-> Game art style sheet for a Victorian steampunk airship, flat layout on a neutral cream background: a row of material swatches (polished brass, verdigris copper, riveted iron, mahogany wood, leather, cream canvas), a colour palette strip of 8 colours, and six sample props (teapot, brass gauge, wooden crate, pipe elbow, gas lamp, leather armchair) shown in the same style. [STYLE BLOCK]
+> Game art style sheet for a Victorian steampunk airship, flat layout on a neutral cream background: a row of material swatches (polished brass, verdigris copper, riveted iron, mahogany wood, leather, cream canvas), a colour palette strip of 8 colours, and six sample props (teapot, brass gauge, wooden crate, pipe elbow, gas lamp, leather armchair) shown in the same style. On every style sheet, add an image of an airship carried by a cluster of several big balloons, together clearly larger than the small gondola hanging underneath, seen from a high three-quarter angle, plus a small straight top-down view of the same ship where the balloons define the silhouette, a glimpse into an interior room (with chairs, tea etc.) and a glimpse into a machine room (with pipes, gauges, valves etc.), all in the same style. [STYLE BLOCK]
+
+#### Look exploration (use while the look is still open)
+
+Low-poly rendering stays fixed. What varies is **colour scheme, condition, materials and composition**. The STYLE BLOCK already fixes most of these, so leave it out here and replace `[LOOK]` with one of the looks below. One look per image, a fresh chat/session each time, no reference images. Once a look wins, rewrite the STYLE BLOCK (4.1) to match it.
+
+> PROMPT — STYLE SHEET (EXPLORATION)
+> Game art style sheet for a playful co-op party game set on a Victorian steampunk airship. Stylised hand-painted low-poly 3D, chunky toy-like proportions, clean readable silhouettes. [LOOK] Apply these colours, materials and this condition strictly to everything on the sheet, and do not fall back to generic brown-and-brass steampunk. The sheet shows: an airship carried by a cluster of several big balloons, together clearly larger than the small gondola hanging underneath, seen from a high three-quarter angle, plus a small straight top-down view of the same ship where the balloons define the silhouette; a glimpse into an interior room (with chairs, tea etc.), a glimpse into a machine room (with pipes, gauges, valves etc.), a row of swatches of the main materials, a colour palette strip of 8 colours, and six sample props (teapot, gauge, crate, pipe elbow, lamp, armchair). No text, no characters.
+
+**Complete looks**
+
+1. **Grand liner:** `Colours: ivory, deep navy and gold. Condition: brand new, spotless and mirror-polished. Materials: white enamel panels, polished brass, dark lacquered wood, navy velvet. Composition: three long sleek balloons side by side over a slim gondola, symmetrical rooms, few large elements, lots of free space. Light: bright clear morning.`
+2. **Patched-up tramp ship:** `Colours: faded brick red, mustard, oatmeal and rust. Condition: heavily used and lovingly repaired, with dents, mismatched patches and chipped paint. Materials: painted tin sheet, rough pine planks, patched sailcloth, rope. Composition: five mismatched balloons of different sizes in a lopsided cluster over a stubby gondola with bolted-on extensions, crowded asymmetrical rooms. Light: hazy late afternoon.`
+3. **Flying greenhouse:** `Colours: sage green, cream, terracotta and pale copper. Condition: well kept but aged, with green patina and climbing plants. Materials: white-painted cast iron, glass panes, verdigris copper, wicker, terracotta tiles. Composition: four round balloons like petals around a central glass dome, airy gondola, tall rooms, curved lines, plants framing the view. Light: soft diffuse daylight.`
+4. **Night express:** `Colours: midnight blue, plum, and warm amber accents. Condition: elegant, slightly worn at the edges. Materials: blackened iron, dark walnut, plum velvet, stained glass, copper. Composition: a row of narrow balloons one behind the other like train carriages, slim dark gondola with rows of glowing windows, narrow cosy rooms with pools of light. Light: moonlit dusk outside, amber lamps inside, still clearly readable.`
+5. **Seaside pleasure ship:** `Colours: mint, coral, butter yellow and white. Condition: freshly painted, cheerful, light scuffs. Materials: painted wood slats, striped canvas, white enamel, nickel, ceramic tiles. Composition: one big plump balloon ringed by six small striped ones, gondola with awnings and railings, open rooms with simple rounded shapes. Light: sunny midday.`
+6. **Flying workshop:** `Colours: slate grey, petrol blue, raw copper and signal orange accents. Condition: hard-working, oiled and scratched, but tidy. Materials: riveted steel, raw copper, rubber, thick glass, worn leather. Composition: four blocky riveted balloons in a square with exposed engines between them, blocky gondola with heavy machinery and external pipes, dense rooms where the machinery dominates. Light: cool daylight with orange furnace glow.`
+7. **Grandmother's parlour:** `Colours: burgundy, forest green, antique rose and honey oak. Condition: old, soft and worn-in, polished by use. Materials: patterned wallpaper, honey oak, tufted fabric, lace, porcelain, aged brass. Composition: two large quilted balloons side by side with a small one in front, house-like gondola with bay windows, rooms layered with rugs, frames and shelves. Light: warm fireside glow.`
+8. **Light expedition ship:** `Colours: sand, bleached white, sky blue and a little red. Condition: sun-bleached and weathered, but cared for. Materials: raw canvas, bamboo, pale birch, rope, aluminium. Composition: three slender balloons in an arrow formation, skeletal lightweight gondola with visible frame, sparse rooms with folding furniture and hanging gear. Light: high-altitude sun, crisp shadows.`
+
+**Changing one thing at a time**
+
+When a look is close, keep its text and swap only one line:
+
+| Axis | Options |
+|---|---|
+| Colours | light and creamy / dark and jewel-toned / pastel / cool greys with one warm accent / earthy and faded |
+| Condition | factory-new / well kept / worn-in / patched and repaired / weathered and overgrown |
+| Main metal | polished brass / verdigris copper / blackened iron / painted steel / nickel / white enamel |
+| Main wood and fabric | dark walnut + velvet / honey oak + tufted fabric / painted slats + striped canvas / birch + raw canvas / pine + patched sailcloth |
+| Composition | sparse and symmetrical / dense and asymmetrical / tall and airy / low and cosy / machinery-dominated |
+
+Bold colours are fine while exploring. Before locking a look, check that gameplay tokens still stand out from it (pillar 4).
+
+#### Ship silhouette sheet (independent of the look)
+
+> PROMPT — SHIP SILHOUETTES
+> Game concept art sheet with eight different Victorian steampunk airships, each seen straight from above (top-down orthographic view), arranged in a grid on a plain light background, bow pointing up. Each ship hangs from several big balloons that are larger than the gondola underneath and cover most of it, so the balloons define the silhouette. Every ship has a clearly different number, size, shape and arrangement of balloons: side by side, in a row, ring, arrow, cross, lopsided cluster. Propellers, fins or the bow of the gondola stick out slightly at the edges. Stylised low-poly, chunky toy-like shapes, simple flat colours, a small solid black silhouette next to each ship. No text, no characters.
 
 ### 4.4 Crew room mockup
 
