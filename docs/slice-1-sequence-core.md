@@ -1,13 +1,13 @@
 # Slice 1 — Sequence Core (Spec)
 
-*Status: draft, waiting for the owner's review. Phase 1 of the roadmap. Goal: **the token/sequence rules exist as tested plain C#, and a human can type a sequence in the Editor and see exactly what fires.** Concept: `design/spielkonzept-kadenz.md` (sections 2–6 and 8). Followed by `slice-2-pilot-greybox.md`, which uses this engine.*
+*Status: **built 2026-12-26**, human checkpoint pending. Differences: section 6. Phase 1 of the roadmap. Goal: **the token/sequence rules exist as tested plain C#, and a human can type a sequence in the Editor and see exactly what fires.** Concept: `design/spielkonzept-kadenz.md` (sections 2–6 and 8). Followed by `slice-2-pilot-greybox.md`, which uses this engine.*
 
 ## 1. Decisions for This Slice
 
 | Topic | Decision | Source |
 |---|---|---|
 | Matching | Contiguous substrings only; tokens are not consumed; overlap is the point; no rhythm | Concept §2 |
-| **Same ability found several times (C2)** | **Fires once per occurrence** by default; a rule setting `OncePerAbility` exists to compare | Owner, 2026-12-26 |
+| **Same ability found several times (C2)** | **Fires once per occurrence** | Owner, 2026-12-26 |
 | Firing order | By start position, left to right; ties: shorter first, then library order | Proposed |
 | Alphabet | Neutral `L`, `R`, `H` (`H` in the guard role); typed `A` attack, `S` shield, `G` energy, `X` heavy attack (energy cost 1), `U` upgrade | Proposed starter set |
 | Energy | Slice 1 only *calculates* the cost of an activation (sum of its tokens' cost). The energy store comes in slice 2 | Roadmap |
@@ -17,7 +17,7 @@
 ## 2. Goal & Acceptance Criteria
 
 1. The matcher returns every occurrence of every library ability in a master sequence, each with ability, start and length, in the order above. Empty master, empty library and patterns longer than the master return nothing.
-2. All rows of the table in section 4 pass as tests, in both multi-occurrence modes where they differ.
+2. All rows of the table in section 4 pass as tests.
 3. The linter reports with severity: containment (error, unless listed as intentional), duplicate sequences (error), typed token on an edge (warning, except upgrades with `U` at the end), `U` anywhere but the end (error), attack without an attack-type token and likewise for the other types (error), unknown token (error).
 4. The linter calculates the overlap depth for every ordered pair, including an ability with itself, and the marginal cost (length − overlap depth).
 5. The starter library passes the linter without errors or warnings. An EditMode test lints the real asset, so a bad library fails the test run.
@@ -55,7 +55,7 @@ Checked with a throwaway script (positions start at 0, once per occurrence):
 
 | Master | Activations |
 |---|---|
-| `LALAL` | Basic@0, Basic@2 (only Basic@0 with `OncePerAbility`) |
+| `LALAL` | Basic@0, Basic@2 |
 | `RALAL` | Strong@0, Basic@2 |
 | `RHALLAHR` | Broadside A@0, Broadside B@3 |
 | `RALALU` | Strong@0, Basic@2, Attack upgrade@3 |
@@ -77,7 +77,14 @@ What an upgrade does to the ability it ends on is an effect and belongs to slice
 
 **Human checkpoint (after WP5):** build sequences in the lab. Is finding dense overlaps satisfying? Are three-token patterns enough to play with? Is it readable why something fires? Library changes are cheap here and expensive later.
 
-## 6. Open Points (do not block)
+## 6. Built Differently
+
+- No `OncePerAbility` setting: the owner decided for once per occurrence.
+- Token ids are the characters themselves, so a sequence is a plain string (also over the network). `.` is an empty socket.
+- Instead of a maximum length per trigger, every slot has 8 sockets.
+- The lab is IMGUI, not UI Toolkit. Its stretch goal (shortest sequence for a set of abilities) is not built.
+
+## 7. Open Points (do not block)
 
 - Trigger lengths and cooldown numbers: placeholder values, tuned in slice 2.
 - Token colours and icons: flat colours in the lab; final colour-blind-safe set comes with the art.
