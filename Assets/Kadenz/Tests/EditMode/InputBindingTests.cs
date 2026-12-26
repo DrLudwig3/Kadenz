@@ -92,6 +92,31 @@ namespace Kadenz.Tests.EditMode
         }
 
         [Test]
+        public void PilotMap_MouseAndGamepadFire_WhileTheOtherMoves()
+        {
+            var map = _asset.FindActionMap("Pilot", true);
+            map.Enable();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+
+            Press(keyboard.aKey);
+            Set(gamepad.rightTrigger, 1f);
+            Press(mouse.rightButton);
+            Assert.That(map.FindAction("Move", true).ReadValue<Vector2>().x, Is.EqualTo(-1f).Within(1e-3f));
+            Assert.That(map.FindAction("Primary", true).IsPressed(), Is.True);
+            Assert.That(map.FindAction("Secondary", true).IsPressed(), Is.True);
+            Assert.That(map.FindAction("Special", true).IsPressed(), Is.False);
+
+            Release(mouse.rightButton);
+            Press(mouse.leftButton);
+            Press(gamepad.buttonSouth);
+            Assert.That(map.FindAction("Primary", true).IsPressed(), Is.True);
+            Assert.That(map.FindAction("Secondary", true).IsPressed(), Is.False);
+            Assert.That(map.FindAction("Special", true).IsPressed(), Is.True);
+        }
+
+        [Test]
         public void KeyboardAndGamepad_WorkAtTheSameTime()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();

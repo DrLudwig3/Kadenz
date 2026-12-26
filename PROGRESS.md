@@ -4,11 +4,11 @@
 
 ## Status
 
-- **Next:** specs for slice 1 (`docs/slice-1-sequence-core.md`) and slice 2 (`docs/slice-2-pilot-greybox.md`) are drafted (2026-12-26) and the owner's three answers are worked in (once per occurrence, forward fire, partial-state networking); waiting for the go. No code yet. After approval: branch `slice-1`, start S1-WP1.
+- **Slices 1 and 2 are built (2026-12-26)**, including a walkable engineering deck. All human checkpoints are pending. Best guesses for the owner to confirm: `docs/OPEN_QUESTIONS.md`.
 - **Slice 0:** treated as done by the owner (2026-12-26); the two-person playtest is still to come.
 - **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1", plus the requested crew room toys (vending machine, carrying, drinking, throwing, catching). Waiting for the next playtest.
 - **History and reasons:** `docs/design/DECISION_LOG.md` records every request, decision and lesson learned (planning and implementation).
-- **Branch:** `slice-0` (pushed to `origin`)
+- **Branch:** `slice-2` (branched from `slice-1`, from `slice-0`; pushed to `origin`)
 - **Mode:** the human asked (2026-11-27) to finish slice 0 **without further human intervention**. The three human checkpoints (after WP3, WP5, WP6) are therefore *deferred*: each one below records what was self-tested, and the "Human review" section lists what a human should still try. Look and feel needs a human; nothing here claims it feels good.
 
 ## Work packages
@@ -24,6 +24,26 @@
 | WP6 Flow through network | done (checkpoint 3 deferred) | `CrewSession` runs `RoleSlots`/`HubFlow`/`ZoneTracker` on the host, replicates state, loads `Mission_Stub` and returns; disconnect/rejoin handled. |
 | WP7 Net test + build | done | `CrewRoomNetworkTests` (NGO `NetcodeIntegrationTest`, host + 2 clients, real prefabs and crew room): 5 tests, green 3 runs in a row. Release build (`Builds/Windows`) 0 errors / 0 warnings; release host + dev client smoke-tested. |
 | WP8 Hand-off | done | `README.md`: onboarding, controls, tuning, layout, art swap conventions, tests/builds, known issues. |
+
+## Slices 1 and 2 (2026-12-26)
+
+| WP | State | Notes |
+|---|---|---|
+| S1-WP1 Matcher, S1-WP2 Linter | done | `Core/Sequences`, `SequenceTests` |
+| S1-WP3 Library assets | done | `Kadenz.Content`; `AbilityLibrary.asset`, `MissionTuning.asset`; created by `MissionAssets` only when missing, never overwritten |
+| S1-WP4 Triggers, loadout | done | `Loadout`, cooldown in `TriggerConfig` |
+| S1-WP5 Sequence Lab | done (checkpoint pending) | Menu `Kadenz/Sequence Lab` |
+| S2-WP1..3, 5, 6 Pilot | done (checkpoints pending) | `Core/Pilot/PilotSim`; views and HUD in `Kadenz.Pilot` |
+| S2-WP4 Network | done | `Net/MissionLink`; engineering deck instead of the debug panel (`Hub/Engineering`) |
+| S2-WP7 Tests, build | done | Performance with very many shots not measured |
+
+**How it fits together:** `CrewSession` runs the flow and decides who walks (`IsWalking`). In `Mission_Airship`, `MissionView` picks the camera; on the pilot's machine it runs a `PilotRunner` (= `PilotSim` + `MissionLink`). The deck is a `CrewRoom` without zones plus an `EngineeringDeck`. Solo flight = one player with both roles (`HubFlow.LaunchSolo`).
+
+**Self-tested:**
+- Editor host as engineer + dev build as pilot through a proxy with 75 ms each way (round trip ~180 ms): launch through the zones, real key presses to build `LALAL`, the pilot's build fires it, status and ground arrive, return, relaunch with a fresh loadout, pilot quits → crew room. Console clean.
+- The other way round (Editor host = pilot, build = engineer), also with two processes: the engineer builds `LALAL` with key presses in the build, the pilot fires it, a hit throws the `X` out of a rack and it lies on the engineer's bridge.
+- Solo flight and seat change in the Editor; views checked on screenshots.
+- **Not tried:** a human playing it, real mouse and gamepad in the cockpit (bindings are covered by `PilotMap_...`), two real machines, 3–4 players in a real session.
 
 ## Self-test log (Editor host + development build client, driven through the Pipeline)
 
@@ -124,8 +144,8 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 - Falling out is decided by the host (player centre more than `FallDepth` below the room floor, or far outside the room). The fade to black is shown only to the player who fell; everyone else sees the shrink and the pop at the elevator. No air control while airborne.
 - Players do not collide with each other (layer `Player` ignores itself); walking into someone gives a soft push apart (`SoftPushStrength`) instead of a hard block.
 - A launched crew member disconnecting during the mission returns everyone to the crew room. Others disconnecting do not affect the mission.
-- The whole session (all players, including extras) loads the stub mission scene; extras see "You are watching". Keeping extras in the hub needs additive/per-client scenes and is out of scope.
-- Only the launched crew can end the stub mission early (Interact: E / gamepad X).
+- The whole session (all players, including extras) loads the mission scene; extras help on the engineering deck.
+- Only the launched crew can end the mission early (button at the top left).
 - Max 4 players (`HubTuning.MaxPlayers`); a 5th connection is refused with a reason.
 - `CrewRoom.Active` (scene registry) and the per-NetworkManager session/player registries are the only static access points (no `Find` at runtime).
 - Session/player registries are keyed by `NetworkManager` (`CrewSession.For`, `CrewPlayer.AllFor`), so host and clients can run in one process for integration tests; `Current`/`All` are conveniences for the single-session game.
@@ -144,8 +164,8 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 
 ## Test status (last run)
 
-- EditMode: 98/98 passed (`Kadenz.Tests.EditMode`).
-- PlayMode: 14/14 passed (`Kadenz.Tests.PlayMode`), last run 2026-12-25. `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
+- EditMode: 146/146 passed (`Kadenz.Tests.EditMode`), last run 2026-12-26.
+- PlayMode: 21/21 passed (`Kadenz.Tests.PlayMode`), last run 2026-12-26. `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked
@@ -164,7 +184,8 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 
 ## Next steps
 
-- Owner reviews the two specs, then S1-WP1.
+- Owner plays the mission (alone with **Fly alone**, then with a second person) and answers `docs/OPEN_QUESTIONS.md`.
+- Then a spec for slice 3: what is left of it after the deck is mainly enemies in the engineers' view, corruption variants and tuning the workload.
 - Second playtest: feedback round 1 (lean look, dot, stools, balcony fall) and the cans (vending machine lob + catch practice, prompts, HUD, throw/aim, hits, catch). Feed tuning feedback into `HubTuning.asset`.
 - Stretch WP9 (teacup throw) is largely covered by the can throw; a teacup would reuse `DashableProp` + `CanSupply`'s carry/throw path.
 

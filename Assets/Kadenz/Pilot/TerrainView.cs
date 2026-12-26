@@ -65,10 +65,10 @@ namespace Kadenz.Pilot
         {
             _rowNumbers[index] = number;
             TerrainRow.Generate(_seed, number, HalfWidth, _features);
-            for (var i = 0; i < _features.Count; i++) Place(_items[index, i], _features[i], i);
+            for (var i = 0; i < _features.Count; i++) Place(_items[index, i], _features[i], i + 2 * (index % 4));
         }
 
-        private void Place(MeshFilter item, TerrainFeature feature, int order)
+        private void Place(MeshFilter item, TerrainFeature feature, int layer)
         {
             var size = feature.Size;
             Vector3 scale;
@@ -76,8 +76,8 @@ namespace Kadenz.Pilot
             switch (feature.Kind)
             {
                 case TerrainFeatureKind.Field:
-                    // Tiny height steps keep overlapping fields from flickering.
-                    scale = new Vector3(13f * size, 0.06f + 0.02f * order, 7f * size);
+                    // Tiny height steps, also between neighbouring rows, keep overlapping fields from flickering.
+                    scale = new Vector3(13f * size, 0.06f + 0.05f * layer, 7f * size);
                     color = Color.Lerp(new Color(0.52f, 0.50f, 0.26f), new Color(0.34f, 0.46f, 0.24f), feature.Shade);
                     break;
                 case TerrainFeatureKind.Tree:

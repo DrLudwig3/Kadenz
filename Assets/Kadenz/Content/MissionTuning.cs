@@ -14,7 +14,7 @@ namespace Kadenz.Content
         [Tooltip("Tokens lying around at once; the oldest disappears when there are more.")]
         [Min(1)] public int MaxLooseTokens = 24;
         [Tooltip("Every how many hits on the hull a token is knocked out of its socket. 0 = never.")]
-        [Min(0)] public int HitsPerLostToken = 1;
+        [Min(0)] public int HitsPerLostToken = 2;
         [Tooltip("Speed (m/s) a knocked-out token is thrown back onto the deck with. Too fast and it goes over the edge of the bridge.")]
         [Min(0f)] public float KnockOutSpeed = 0.8f;
         [Min(0f)] public float KnockOutLift = 2.4f;

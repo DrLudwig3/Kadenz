@@ -92,7 +92,7 @@ MonoBehaviour:
       ShotSpeed: 5
       ShotDamage: 1
   MaxLooseTokens: 24
-  HitsPerLostToken: 1
+  HitsPerLostToken: 2
   KnockOutSpeed: 0.8
   KnockOutLift: 2.4
   StatusRate: 10

@@ -397,14 +397,22 @@ namespace Kadenz.Net
             if (prop.IsSpawned) prop.Despawn();
         }
 
-        /// <summary>The crew room was left: NGO destroyed the cans with the scene.</summary>
+        /// <summary>The scene changes: NGO would carry runtime-spawned objects over into the next one.</summary>
         public void Clear()
         {
+            foreach (var can in _live) DespawnItem(can != null ? can.NetworkObject : null);
+            foreach (var token in _tokens) DespawnItem(token != null ? token.NetworkObject : null);
+            foreach (var (trash, _) in _trash) DespawnItem(trash);
             _live.Clear();
             _tokens.Clear();
             _trash.Clear();
             _dispenser.Clear();
             _throws.Clear();
+        }
+
+        private static void DespawnItem(NetworkObject item)
+        {
+            if (item != null && item.IsSpawned) item.Despawn();
         }
 
         private bool TryGetCan(ulong objectId, out CrewCan can)

@@ -439,7 +439,7 @@ namespace Kadenz.Net
 
         private void RequestScene(string sceneName)
         {
-            // The scene change destroys every can and piece of trash; nobody carries anything afterwards.
+            // Cans, tokens and trash stay behind; nobody carries anything afterwards.
             foreach (var player in _players) player.HostSetCarried(CrewPlayer.NothingCarried);
             _cans.Clear();
             _pendingRespawns.Clear();

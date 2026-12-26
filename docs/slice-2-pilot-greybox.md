@@ -1,6 +1,6 @@
 # Slice 2 — Pilot Greybox (Spec)
 
-*Status: draft, waiting for the owner's review. Phase 2 of the roadmap. Goal: **the pilot flies a ship in a top-down field and fires abilities that come from token sequences; the engineer edits those sequences over the network, in a debug panel instead of the later 3D space.** Gate question: does flying and firing feel good? Requires slice 1 (`slice-1-sequence-core.md`).*
+*Status: **built 2026-12-26**, all three human checkpoints pending. Differences: section 6. Phase 2 of the roadmap. Goal: **the pilot flies a ship in a top-down field and fires abilities that come from token sequences; the engineer edits those sequences over the network, in a debug panel instead of the later 3D space.** Gate question: does flying and firing feel good? Requires slice 1 (`slice-1-sequence-core.md`).*
 
 ## 1. Decisions for This Slice
 
@@ -87,7 +87,21 @@ Upgrades must be known before the shots leave, so the resolver first collects al
 
 **Human checkpoints:** (1) speed and acceleration. (2) Can you tell what fired and why? Does a denser sequence feel stronger? (3) The gate: do you want another run?
 
-## 6. Open Points (do not block)
+## 6. Built Differently
+
+The owner's goal was extended while implementing: the engineer gets a **walkable deck** instead of a debug panel.
+
+- **Engineering deck:** two platforms, three bridges over the moving ground, one rack per slot, crates with tokens, a trigger lever per rack. Tokens are carried, thrown and caught like cans. All players except the pilot are there.
+- **Token loss:** hits throw tokens out of the racks (planned for slice 3).
+- **No loadout presets.** Endless energy and invincibility are in the Cheat Console on the pilot's machine.
+- **No revision number:** the activation report carries the sequence itself.
+- **Starting loadout:** left click `LAL` instead of `RALAL`, so the engineer has something to improve.
+- **Passive chains:** no event queue; the cooldown and dropping events during it limit them (tested).
+- **Solo start** is a button in the crew room; Play still starts from `Boot`.
+- **Mission length:** 180 s, then the ship arrives.
+- **Not measured:** performance with very many shots.
+
+## 7. Open Points (do not block)
 
 - All numbers: decided by playing.
 - Ship silhouette: placeholder shape now; the look exploration in `ART_BIBLE_AND_PROMPTS.md` continues separately.

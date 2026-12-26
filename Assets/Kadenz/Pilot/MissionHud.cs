@@ -121,8 +121,8 @@ namespace Kadenz.Pilot
 
         private void DrawRecipes(AbilityLibrary library, float width)
         {
-            const float rowHeight = 27f;
-            const float panelWidth = 292f;
+            const float rowHeight = 24f;
+            const float panelWidth = 262f;
             var x = width - panelWidth - 8f;
             var height = library.Abilities.Length * rowHeight + 34f;
             TokenChips.Fill(new Rect(x, 8f, panelWidth, height), s_panel, 8f);
@@ -130,8 +130,8 @@ namespace Kadenz.Pilot
             for (var i = 0; i < library.Abilities.Length; i++)
             {
                 var y = 36f + i * rowHeight;
-                TokenChips.Draw(library, library.Abilities[i].Sequence, x + 10f, y, 20f);
-                GUI.Label(new Rect(x + 152f, y - 2f, panelWidth - 152f, 24f), library.Abilities[i].Name, _left);
+                TokenChips.Draw(library, library.Abilities[i].Sequence, x + 8f, y, 17f);
+                GUI.Label(new Rect(x + 128f, y - 4f, panelWidth - 128f, 24f), library.Abilities[i].Name, _left);
             }
         }
 

@@ -86,7 +86,8 @@ namespace Kadenz.Editor
             Sun();
 
             var root = new GameObject("Mission");
-            var pilotCamera = Camera(new Vector3(0f, 15f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            // Sits a little behind the middle of the field, so the slot display does not cover the ship.
+            var pilotCamera = Camera(new Vector3(0f, 16.5f, -0.9f), Quaternion.Euler(90f, 0f, 0f));
             pilotCamera.name = "Pilot Camera";
             pilotCamera.cullingMask = (1 << pilotLayer) | (1 << groundLayer);
             var deckCamera = Camera(new Vector3(0f, 14.2f, -10.2f), Quaternion.Euler(55f, 0f, 0f));
@@ -282,7 +283,8 @@ namespace Kadenz.Editor
             AssignInt(trigger, "_slot", slot);
             interactables.Add(trigger);
 
-            var sign = Label("Sign", rack.transform, new Vector3(0f, height + 0.62f, rackZ + 0.3f), 0.05f);
+            // On the front of the rack: above it are the prompts and name tags.
+            var sign = Label("Sign", rack.transform, new Vector3(0f, 0.12f, rackZ - 0.27f), 0.05f);
             sign.text = "";
             return sign;
         }

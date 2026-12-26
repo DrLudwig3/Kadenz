@@ -6,7 +6,7 @@ Instructions for Claude Code working in this repository. Read this file first, e
 
 **Kadenz** (working title) is an online co-op game for 2+ players, built in Unity. One player is the **pilot** (top-down ship shooter), the others are **engineers** (3D, walking on bridges, physically carrying "tokens" into slots to build the token sequences that trigger the pilot's abilities). Tone: playful party co-op in a Victorian steampunk zeppelin, with Overcooked-style chaos (dash, bump, throw).
 
-Read `docs/GAME_BRIEF.md` for the full picture. **Current focus: Slice 1 — sequence core** (`docs/slice-1-sequence-core.md`), then Slice 2 — pilot greybox (`docs/slice-2-pilot-greybox.md`). Both specs are drafts: do not start a slice before the owner has approved its spec. Slice 0 (`docs/slice-0-crew-room.md`) is treated as done; its human playtest is still pending. Do not build anything outside the active slice.
+Read `docs/GAME_BRIEF.md` for the full picture. **Slices 0 to 2 are built** (`docs/slice-*.md`), including a first walkable engineering deck; their human playtests are pending. No slice is active: work on playtest feedback and `docs/OPEN_QUESTIONS.md`, and write a spec before starting slice 3.
 
 ## 2. Tech stack (decided)
 
@@ -27,8 +27,9 @@ Allowed packages: URP, Input System, Netcode for GameObjects, Unity Transport, T
 Assets/Kadenz/
   Core/         asmdef Kadenz.Core — pure C#, NO UnityEngine references (noEngineReferences = true)
   Net/          asmdef Kadenz.Net — NGO bootstrap, spawning, replicated state, request/response messages
-  Hub/          asmdef Kadenz.Hub — crew room scene, RoleZone, Interactable, player controller, camera, input
-  MissionStub/  asmdef Kadenz.MissionStub — placeholder mission scene
+  Content/      asmdef Kadenz.Content — ScriptableObjects: ability library, mission tuning (data only)
+  Hub/          asmdef Kadenz.Hub — crew room and engineering deck components, player controller, camera, input
+  Pilot/        asmdef Kadenz.Pilot — mission scene: cockpit view, runs the combat simulation, HUD
   Editor/       asmdef Kadenz.Editor — build script, editor tooling
   Tests/
     EditMode/   asmdef Kadenz.Tests.EditMode
@@ -41,13 +42,13 @@ PROGRESS.md     current status — update it constantly
 
 - Game rules live in `Kadenz.Core` as plain C# with injected time (an `IClock`/delta-time parameter), so they are deterministic and unit-testable. Unity/NGO code only translates between the engine and Core.
 - Networking: the **host decides** zone occupancy, flow state, dash cooldown validity and bump outcomes. Clients send *requests* (RPCs); the host validates through Core and replicates results (`NetworkVariable`, `ClientRpc`). Keep NGO calls inside `Kadenz.Net` and thin component wrappers, so the netcode could be swapped later.
-- **Exception, missions (slice 2 on):** the pilot's machine simulates the combat and shares only partial state (loadout in; terrain, activations, hits and status out). The host owns the loadout. See `docs/slice-2-pilot-greybox.md` section 3.
+- **Exception, missions:** the pilot's machine simulates the combat and shares only partial state (loadout in; terrain, activations, hits and status out). The host owns the loadout. See `docs/slice-2-pilot-greybox.md` section 3.
 - Reference things through `[SerializeField]` fields, not `Find`/`GetComponent` at runtime where avoidable. No singletons except where NGO requires.
 - Entering Play mode does **not** reload scripts (domain reload is off, for speed): reset mutable statics in a `[RuntimeInitializeOnLoadMethod(SubsystemRegistration)]` method and always unsubscribe from static events.
 - Small classes, clear names, no speculative abstractions. Comment only what is not obvious from the code.
 - No magic numbers for gameplay values: put them in a `ScriptableObject` config (e.g. `HubTuning`: dash speed/duration/cooldown, bump impulse, stagger time, countdown seconds, zone size).
 - Placeholder art only: primitives, ProBuilder shapes, capsules. Final art swaps in later via prefab variants, so keep visuals on separate child objects from logic.
-- Naming: `PascalCase` types/methods, `_camelCase` private fields, scenes `Hub_CrewRoom`, `Mission_Stub`, prefabs `PF_`, meshes `SM_`, anchors `Anchor_*`, spawn points `Spawn_*`.
+- Naming: `PascalCase` types/methods, `_camelCase` private fields, scenes `Hub_CrewRoom`, `Mission_Airship`, prefabs `PF_`, meshes `SM_`, anchors `Anchor_*`, spawn points `Spawn_*`.
 
 ## 5. Working in the Unity Editor
 

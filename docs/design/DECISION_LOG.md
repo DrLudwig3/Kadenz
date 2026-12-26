@@ -204,6 +204,22 @@ The design export from the separate planning conversation (concept, implementati
 | The ship **always fires forward**; single abilities may change that, or later sockets on the engineer's side | Owner's choice; sockets are parked |
 | **Networking always works**, so slice 2 is networked; sharing **partial state** is enough (loadout to the pilot; terrain and hits to the engineer) | Owner's choice. Proposed consequence: the pilot's machine simulates the combat, which avoids input delay and prediction; if the pilot drops out, the mission ends |
 
+## 26.12.2026 — Slices 1 and 2 implemented
+
+**Request:** implement the pilot shooter and the walkable engineering area, everything networked; no questions, best guesses, open questions in a file (`docs/OPEN_QUESTIONS.md`).
+
+| Decision | Reason |
+|---|---|
+| One mission scene, two cameras separated by layers; the ground is the same for both | "One world, two cameras" from the plan |
+| The pilot's machine simulates the combat; `MissionLink` is the only place that shares mission data | Owner's partial-state idea; no input delay for a pilot who is a client |
+| Tokens reuse the can code (carry, throw, catch, drop on bump) | One mechanic, already tuned in the crew room |
+| Everyone except the pilot walks the deck | Better than watching; costs nothing extra |
+| The stub mission was removed | Replaced by the real one |
+
+**Bug found:** NGO carries runtime-spawned objects over a scene change; the slice 0 code assumed they were destroyed. Loose cans and tokens are now despawned explicitly.
+
+**Tested with** a delay of 75 ms each way (small UDP proxy between Editor and build; NGO's `DebugSimulator` no longer does anything).
+
 ## Lessons learned (technical)
 
 - **Unity primitives:** the cylinder primitive's collider is a capsule; use flat convex colliders for anything players can run into.
@@ -227,6 +243,8 @@ The design export from the separate planning conversation (concept, implementati
 | `docs/GAME_BRIEF.md` | Short English brief for the implementing agent |
 | `docs/slice-0-crew-room.md` | Binding spec for the current slice |
 | `docs/ART_BIBLE_AND_PROMPTS.md` | Art direction and image-generation prompts |
+| `docs/slice-1-sequence-core.md`, `docs/slice-2-pilot-greybox.md` | Specs of slices 1 and 2, with what was built differently |
+| `docs/OPEN_QUESTIONS.md` | Best guesses waiting for the owner |
 | `docs/PARKING_LOT.md` | Parked questions and working agreements |
 | `docs/SETUP_CHECKLIST.md` | One-time setup for the human |
 | `.claude/CLAUDE.md`, `PROGRESS.md` | Agent instructions and live status (WPs, assumptions, known issues, test status) |

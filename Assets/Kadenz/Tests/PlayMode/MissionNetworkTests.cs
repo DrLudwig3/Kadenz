@@ -183,7 +183,7 @@ namespace Kadenz.Tests.PlayMode
             AssertOnTimeout("the engineer did not hear of the hit");
             Assert.That(_session.LiveTokens, Is.EqualTo(0));
 
-            LinkOf(pilot).ReportHit(absorbed: false);
+            for (var i = 0; i < LinkOf(pilot).Tuning.HitsPerLostToken; i++) LinkOf(pilot).ReportHit(absorbed: false);
             yield return WaitForConditionOrTimeOut(() => m_NetworkManagers.All(nm =>
                 SequenceMatcher.TokenCount(AllTokens(nm)) == before - 1
                 && nm.SpawnManager.SpawnedObjectsList.Count(o => o.TryGetComponent(out CrewToken t) && t.Symbol != TokenDefinition.Empty) == 1));
