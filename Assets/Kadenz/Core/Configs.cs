@@ -31,6 +31,7 @@ namespace Kadenz.Core
     public readonly struct HubFlowConfig
     {
         public readonly float CountdownSeconds;
+        /// <summary>Time limit of a mission; 0 = none.</summary>
         public readonly float MissionSeconds;
 
         public HubFlowConfig(float countdownSeconds, float missionSeconds)

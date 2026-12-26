@@ -2,8 +2,24 @@ using UnityEngine;
 
 namespace Kadenz.Hub
 {
+    /// <summary>What a player has in their hands, as far as interactables care.</summary>
+    public readonly struct HandContent
+    {
+        public readonly bool IsFull;
+        /// <summary>The carried token; only valid while <see cref="HasToken"/>.</summary>
+        public readonly char Token;
+        public readonly bool HasToken;
+
+        public HandContent(bool isFull, char? token)
+        {
+            IsFull = isFull;
+            HasToken = token.HasValue;
+            Token = token ?? default;
+        }
+    }
+
     /// <summary>
-    /// Something a crew member can use (map table, later terminals and props). A player's
+    /// Something a crew member can use (vending machine, token socket, crate, map table). A player's
     /// "interact" request is routed to the host, which checks range and calls
     /// <see cref="HandleInteractOnHost"/>. In slice 0 the map table uses this with no behaviour.
     /// </summary>
@@ -17,8 +33,8 @@ namespace Kadenz.Hub
         [SerializeField] private Transform _promptPoint;
 
         public string InteractionId => _interactionId;
-        public string PromptText => _promptText;
-        public bool HasPrompt => !string.IsNullOrEmpty(_promptText);
+        /// <summary>What Interact would do here for someone with these hands; null or empty = nothing.</summary>
+        public virtual string PromptFor(HandContent hands) => _promptText;
         public Vector3 PromptPosition => _promptPoint != null ? _promptPoint.position : AnchorPosition + Vector3.up * 1.6f;
         public Vector3 AnchorPosition => _anchor != null ? _anchor.position : transform.position;
 

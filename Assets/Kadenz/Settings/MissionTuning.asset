@@ -1,0 +1,99 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24678353fa94a4b4ba136df108691959, type: 3}
+  m_Name: MissionTuning
+  m_EditorClassIdentifier: Kadenz.Content::Kadenz.Content.MissionTuning
+  Library: {fileID: 11400000, guid: 0a1b5afe02ba7b243b5ba8adcf8c3ae0, type: 2}
+  Pilot:
+    FieldHalfWidth: 9.5
+    FieldHalfDepth: 5.6
+    SpawnMargin: 1.5
+    ShipSpeed: 9
+    ShipAcceleration: 60
+    ShipRadius: 0.45
+    Hull: 10
+    InvulnerableTime: 1
+    StartEnergy: 3
+    MaxEnergy: 10
+    DamagePerTrigger: 100
+    ShotLaneWidth: 0.4
+    Triggers:
+    - Kind: 0
+      Name: Left click / RT
+      BaseCooldown: 0.1
+      CooldownPerToken: 0.06
+    - Kind: 1
+      Name: Right click / LT
+      BaseCooldown: 0.4
+      CooldownPerToken: 0.15
+    - Kind: 2
+      Name: Space / A
+      BaseCooldown: 0.8
+      CooldownPerToken: 0.2
+    - Kind: 3
+      Name: On every kill
+      BaseCooldown: 0.5
+      CooldownPerToken: 0.1
+    - Kind: 4
+      Name: Per 100 damage
+      BaseCooldown: 0.3
+      CooldownPerToken: 0.1
+    StartLoadout:
+    - Trigger: 0
+      Tokens: LAL
+    - Trigger: 1
+      Tokens: RHXAHL
+    - Trigger: 4
+      Tokens: RGL
+    MissionSeconds: 180
+    ScrollSpeed: 5
+    FirstSpawnAfter: 3
+    SpawnIntervalStart: 2.2
+    SpawnIntervalEnd: 0.7
+    EnemyShotRadius: 0.18
+    Enemies:
+    - Kind: 0
+      Health: 20
+      Radius: 0.5
+      Speed: 3
+      CrashDamage: 1
+      AppearsAfter: 0
+      Weight: 5
+      FireInterval: 2.2
+      ShotSpeed: 5
+      ShotDamage: 1
+    - Kind: 1
+      Health: 40
+      Radius: 0.6
+      Speed: 3.5
+      CrashDamage: 1
+      AppearsAfter: 15
+      Weight: 3
+      FireInterval: 2.2
+      ShotSpeed: 5
+      ShotDamage: 1
+    - Kind: 2
+      Health: 30
+      Radius: 0.45
+      Speed: 5
+      CrashDamage: 2
+      AppearsAfter: 40
+      Weight: 3
+      FireInterval: 2.2
+      ShotSpeed: 5
+      ShotDamage: 1
+  MaxLooseTokens: 24
+  HitsPerLostToken: 1
+  KnockOutSpeed: 0.8
+  KnockOutLift: 2.4
+  StatusRate: 10
+  ResultSeconds: 5

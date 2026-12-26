@@ -45,8 +45,9 @@ namespace Kadenz.Net
                 GUI.Label(new Rect(0, 40, Screen.width, 80), session.State == FlowState.Launching ? "Launching..." : "Returning...", _big);
             }
 
-            if (!session.PlayersActive) return;
             var local = LocalPlayer();
+            if (session.InMission && local != null && session.IsWalking(local.PlayerId)) _controls.Draw(local);
+            if (!session.InCrewRoom) return;
             var summary = $"Engineer: {NameOf(session.OccupantOf(Role.Engineer))}    Pilot: {NameOf(session.OccupantOf(Role.Pilot))}";
             if (local != null) summary = $"You are {local.DisplayName}    " + summary;
             GUI.Label(new Rect(0, 10, Screen.width, 30), summary, _small);

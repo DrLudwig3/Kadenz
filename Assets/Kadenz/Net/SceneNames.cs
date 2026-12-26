@@ -4,6 +4,6 @@ namespace Kadenz.Net
     {
         public const string Boot = "Boot";
         public const string CrewRoom = "Hub_CrewRoom";
-        public const string Mission = "Mission_Stub";
+        public const string Mission = "Mission_Airship";
     }
 }

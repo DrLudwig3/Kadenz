@@ -5,6 +5,8 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Kadenz.Core",
+        "Kadenz.Content",
+        "Kadenz.Pilot",
         "Kadenz.Hub",
         "Kadenz.Net",
         "Unity.Netcode.Runtime",

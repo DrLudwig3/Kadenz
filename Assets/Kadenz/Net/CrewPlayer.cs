@@ -101,9 +101,15 @@ namespace Kadenz.Net
             get
             {
                 if (!IsCarrying || !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_carried.Value, out var item)) return null;
+                if (item.TryGetComponent(out CrewToken token)) return $"Token {token.Symbol}";
                 return item.TryGetComponent(out Can can) ? can.DisplayName : item.name;
             }
         }
+
+        /// <summary>The carried token, or null when the hands are empty or hold something else.</summary>
+        public char? CarriedToken =>
+            IsCarrying && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_carried.Value, out var item)
+            && item.TryGetComponent(out CrewToken token) ? token.Symbol : (char?)null;
 
         /// <summary>Owner: the button for <paramref name="actionName"/> on the device used last.</summary>
         public string ButtonLabel(string actionName) => _input.ButtonLabel(actionName);
@@ -189,7 +195,7 @@ namespace Kadenz.Net
             if (!IsSpawned) return;
 
             var session = Session;
-            var active = session == null || session.PlayersActive;
+            var active = session == null || session.IsWalking(PlayerId);
             _visuals.SetHidden(!active);
 
             if (IsOwner) UpdateOwner(session, active);
@@ -205,7 +211,6 @@ namespace Kadenz.Net
         {
             if (!active)
             {
-                if (session != null && session.State == FlowState.InMission && _input.InteractPressed) RequestReturnRpc();
                 _visuals.SetDashReady(false);
                 HidePrompts();
                 return;
@@ -282,7 +287,7 @@ namespace Kadenz.Net
             var me = transform.position;
             foreach (var other in AllFor(_registeredWith))
             {
-                if (other == this || !other.IsSpawned) continue;
+                if (other == this || !other.IsSpawned || (Session != null && !Session.IsWalking(other.PlayerId))) continue;
                 var offset = me - other.transform.position;
                 offset.y = 0f;
                 var distance = offset.magnitude;
@@ -303,8 +308,9 @@ namespace Kadenz.Net
             if (room == null) return;
 
             var position = transform.position;
+            var hands = new HandContent(IsCarrying, CarriedToken);
             // While a can is about to arrive only the catch counts; a prompt would also cover the can.
-            var interactable = CanCatchNow ? null : room.FindNearestInteractable(position, Tuning.InteractRange);
+            var interactable = CanCatchNow ? null : room.FindNearestInteractable(position, Tuning.InteractRange, hands);
             var interactableDistance = interactable != null ? FlatDistance(interactable.AnchorPosition, position) : float.MaxValue;
             // Hands full: nothing to pick up. Otherwise the nearer of can and interactable wins.
             CrewCan can = null;
@@ -314,7 +320,7 @@ namespace Kadenz.Net
                 if (can != null && canDistance > interactableDistance) can = null;
             }
 
-            InteractHint = can != null ? "Pick up" : interactable != null ? interactable.PromptText : null;
+            InteractHint = can != null ? "Pick up" : interactable != null ? interactable.PromptFor(hands) : null;
             var interactLabel = _input.ButtonLabel(PlayerInputReader.InteractAction);
             if (can != null) room.TargetPrompt.Show(can.transform.position + Vector3.up * 0.55f, $"[{interactLabel}] {InteractHint}");
             else if (interactable != null) room.TargetPrompt.Show(interactable.PromptPosition, $"[{interactLabel}] {InteractHint}");
@@ -453,6 +459,9 @@ namespace Kadenz.Net
             _aiming = false;
             _aim.HideArc();
         }
+
+        /// <summary>Owner: ends the mission; the host accepts it from pilot and engineer.</summary>
+        public void RequestReturn() => RequestReturnRpc();
 
         // ---------- host side ----------
 

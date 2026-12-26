@@ -60,10 +60,20 @@ namespace Kadenz.Core
                     break;
 
                 case FlowState.InMission:
+                    // No time limit: the mission ends through RequestReturn.
+                    if (_config.MissionSeconds <= 0f) break;
                     MissionRemaining = Math.Max(0f, MissionRemaining - deltaTime);
                     if (MissionRemaining <= TimerEpsilon) SetState(FlowState.Returning);
                     break;
             }
+        }
+
+        /// <summary>One player takes both roles, e.g. to try a mission alone.</summary>
+        public void LaunchSolo(ulong player)
+        {
+            if (State != FlowState.Idle && State != FlowState.Counting) return;
+            _countingEngineer = _countingPilot = player;
+            Launch();
         }
 
         public void OnMissionLoaded()

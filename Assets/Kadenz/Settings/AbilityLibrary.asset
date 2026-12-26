@@ -1,0 +1,175 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30373241271795247967aa9b27d38845, type: 3}
+  m_Name: AbilityLibrary
+  m_EditorClassIdentifier: Kadenz.Content::Kadenz.Content.AbilityLibrary
+  Tokens:
+  - Symbol: 76
+    Type: 0
+    EnergyCost: 0
+  - Symbol: 82
+    Type: 0
+    EnergyCost: 0
+  - Symbol: 72
+    Type: 0
+    EnergyCost: 0
+  - Symbol: 65
+    Type: 1
+    EnergyCost: 0
+  - Symbol: 83
+    Type: 2
+    EnergyCost: 0
+  - Symbol: 71
+    Type: 3
+    EnergyCost: 0
+  - Symbol: 88
+    Type: 1
+    EnergyCost: 1
+  - Symbol: 85
+    Type: 4
+    EnergyCost: 0
+  TokenColors:
+  - {r: 0.93, g: 0.89, b: 0.78, a: 1}
+  - {r: 0.7, g: 0.72, b: 0.74, a: 1}
+  - {r: 0.72, g: 0.56, b: 0.38, a: 1}
+  - {r: 0.95, g: 0.42, b: 0.32, a: 1}
+  - {r: 0.4, g: 0.7, b: 0.98, a: 1}
+  - {r: 0.98, g: 0.82, b: 0.28, a: 1}
+  - {r: 0.9, g: 0.38, b: 0.75, a: 1}
+  - {r: 0.48, g: 0.85, b: 0.45, a: 1}
+  Abilities:
+  - Name: Basic shot
+    Sequence: LAL
+    Type: 1
+    MayContainOthers: 0
+    Effect: 0
+    Amount: 0
+    Boosts: 0
+    Count: 1
+    Damage: 10
+    Speed: 22
+    Radius: 0.16
+    BlastRadius: 0
+    Angle: 0
+    Spread: 0
+  - Name: Strong shot
+    Sequence: RAL
+    Type: 1
+    MayContainOthers: 0
+    Effect: 0
+    Amount: 0
+    Boosts: 0
+    Count: 1
+    Damage: 25
+    Speed: 16
+    Radius: 0.28
+    BlastRadius: 0
+    Angle: 0
+    Spread: 0
+  - Name: Broadside left
+    Sequence: RHALL
+    Type: 1
+    MayContainOthers: 0
+    Effect: 0
+    Amount: 0
+    Boosts: 0
+    Count: 3
+    Damage: 10
+    Speed: 20
+    Radius: 0.16
+    BlastRadius: 0
+    Angle: -60
+    Spread: 18
+  - Name: Broadside right
+    Sequence: LLAHR
+    Type: 1
+    MayContainOthers: 0
+    Effect: 0
+    Amount: 0
+    Boosts: 0
+    Count: 3
+    Damage: 10
+    Speed: 20
+    Radius: 0.16
+    BlastRadius: 0
+    Angle: 60
+    Spread: 18
+  - Name: Shield
+    Sequence: LSR
+    Type: 2
+    MayContainOthers: 0
+    Effect: 1
+    Amount: 3
+    Boosts: 0
+    Count: 1
+    Damage: 0
+    Speed: 0
+    Radius: 0
+    BlastRadius: 0
+    Angle: 0
+    Spread: 0
+  - Name: Energy
+    Sequence: RGL
+    Type: 3
+    MayContainOthers: 0
+    Effect: 2
+    Amount: 1
+    Boosts: 0
+    Count: 1
+    Damage: 0
+    Speed: 0
+    Radius: 0
+    BlastRadius: 0
+    Angle: 0
+    Spread: 0
+  - Name: Bomb
+    Sequence: RHXAHL
+    Type: 1
+    MayContainOthers: 0
+    Effect: 0
+    Amount: 0
+    Boosts: 0
+    Count: 1
+    Damage: 80
+    Speed: 9
+    Radius: 0.4
+    BlastRadius: 2.6
+    Angle: 0
+    Spread: 0
+  - Name: Attack +25%
+    Sequence: ALU
+    Type: 4
+    MayContainOthers: 0
+    Effect: 3
+    Amount: 1.25
+    Boosts: 1
+    Count: 1
+    Damage: 0
+    Speed: 0
+    Radius: 0
+    BlastRadius: 0
+    Angle: 0
+    Spread: 0
+  - Name: Long shield
+    Sequence: LSRU
+    Type: 4
+    MayContainOthers: 1
+    Effect: 3
+    Amount: 2
+    Boosts: 2
+    Count: 1
+    Damage: 0
+    Speed: 0
+    Radius: 0
+    BlastRadius: 0
+    Angle: 0
+    Spread: 0

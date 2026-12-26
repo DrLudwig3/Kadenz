@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Kadenz.Core;
+using Kadenz.Core.Sequences;
 using Kadenz.Hub;
 using Unity.Netcode;
 using UnityEngine;
@@ -8,7 +9,7 @@ using UnityEngine.SceneManagement;
 namespace Kadenz.Net
 {
     /// <summary>
-    /// Host-authoritative crew room state, spawned once by the host and kept across scene loads.
+    /// Host-authoritative state of the crew room and the engineering deck, spawned once by the host and kept across scene loads.
     /// The host runs the Core rules (<see cref="RoleSlots"/>, <see cref="HubFlow"/>) and the bump
     /// referee; clients only read the replicated values.
     /// </summary>
@@ -19,18 +20,22 @@ namespace Kadenz.Net
         [SerializeField] private HubTuning _tuning;
         [SerializeField] private NetworkObject _canPrefab;
         [SerializeField] private NetworkObject _trashPrefab;
+        [SerializeField] private NetworkObject _tokenPrefab;
+        [SerializeField] private MissionLink _mission;
 
         private readonly NetworkVariable<FlowState> _state = new NetworkVariable<FlowState>(FlowState.Idle);
         private readonly NetworkVariable<float> _countdown = new NetworkVariable<float>(-1f);
-        private readonly NetworkVariable<float> _missionRemaining = new NetworkVariable<float>();
         private readonly NetworkVariable<ulong> _engineer = new NetworkVariable<ulong>(NoPlayer);
         private readonly NetworkVariable<ulong> _pilot = new NetworkVariable<ulong>(NoPlayer);
         private readonly NetworkVariable<ulong> _launchedEngineer = new NetworkVariable<ulong>(NoPlayer);
         private readonly NetworkVariable<ulong> _launchedPilot = new NetworkVariable<ulong>(NoPlayer);
-        private readonly NetworkVariable<bool> _crewRoomReady = new NetworkVariable<bool>(false);
+        private readonly NetworkVariable<bool> _areaReady = new NetworkVariable<bool>(false);
+        private readonly NetworkVariable<bool> _soloOnDeck = new NetworkVariable<bool>(false);
 
         // Host only.
         private readonly List<CrewPlayer> _players = new List<CrewPlayer>();
+        // Players walking around right now; in a mission that is everyone but the pilot.
+        private readonly List<CrewPlayer> _walkers = new List<CrewPlayer>();
         private readonly List<PlayerPosition> _positions = new List<PlayerPosition>();
         private readonly ZoneArea[] _zoneAreas = new ZoneArea[Roles.Count];
         private RoleSlots _slots;
@@ -69,11 +74,20 @@ namespace Kadenz.Net
         /// <summary>Seconds left in the launch countdown, negative when none runs.</summary>
         public float Countdown => _countdown.Value;
 
-        public float MissionRemaining => _missionRemaining.Value;
+        public MissionLink Mission => _mission;
 
         /// <summary>True while players are in the crew room and can move (not launching or in the mission).</summary>
-        public bool PlayersActive =>
-            _crewRoomReady.Value && (_state.Value == FlowState.Idle || _state.Value == FlowState.Counting);
+        public bool InCrewRoom =>
+            _areaReady.Value && (_state.Value == FlowState.Idle || _state.Value == FlowState.Counting);
+
+        public bool InMission => _areaReady.Value && _state.Value == FlowState.InMission;
+
+        /// <summary>One player has both roles and changes seats (testing alone).</summary>
+        public bool IsSolo => LaunchedPilot != NoPlayer && LaunchedPilot == LaunchedEngineer;
+
+        /// <summary>True while this player walks around: in the crew room, or on the engineering deck.</summary>
+        public bool IsWalking(ulong playerId) =>
+            InCrewRoom || (InMission && (playerId != LaunchedPilot || (IsSolo && _soloOnDeck.Value)));
 
         public ulong OccupantOf(Role role) => role == Role.Pilot ? _pilot.Value : _engineer.Value;
         public ulong LaunchedPilot => _launchedPilot.Value;
@@ -86,6 +100,10 @@ namespace Kadenz.Net
         internal HubFlow Flow => _flow;
         internal int LiveCans => _cans?.LiveCount ?? 0;
         internal int LiveTrash => _cans?.TrashCount ?? 0;
+        internal int LiveTokens => _cans?.TokenCount ?? 0;
+
+        /// <summary>Tests only: the test loads the scenes itself and reports them.</summary>
+        internal bool SkipSceneLoads { get; set; }
 
         /// <summary>Tests only: use other tuning (e.g. a longer countdown). Must be called before spawning.</summary>
         internal void SetTuningForTests(HubTuning tuning) => _tuning = tuning;
@@ -100,7 +118,7 @@ namespace Kadenz.Net
             _flow = new HubFlow(_slots, _tuning.ToFlowConfig());
             _zoneTracker = new ZoneTracker(_slots);
             _referee = new BumpReferee(_tuning);
-            _cans = new CanSupply(NetworkManager, _canPrefab, _trashPrefab, _tuning);
+            _cans = new CanSupply(NetworkManager, _canPrefab, _trashPrefab, _tokenPrefab, _tuning, _mission.Tuning.MaxLooseTokens);
             _flow.StateChanged += OnFlowStateChanged;
             NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
 
@@ -124,7 +142,7 @@ namespace Kadenz.Net
             if (!IsServer || _players.Contains(player)) return;
             player.SetSlot(LowestFreeSlot());
             _players.Add(player);
-            if (_crewRoomReady.Value) Place(player);
+            if (_areaReady.Value) Place(player);
         }
 
         internal void UnregisterPlayer(CrewPlayer player)
@@ -169,37 +187,69 @@ namespace Kadenz.Net
         internal void HandleInteract(CrewPlayer player, string interactionId)
         {
             var room = CrewRoom.Active;
-            if (!PlayersActive || room == null || !room.TryGetInteractable(interactionId, out var target)) return;
+            if (!IsWalking(player.PlayerId) || room == null || !room.TryGetInteractable(interactionId, out var target)) return;
             if (!target.IsInRange(player.transform.position, _tuning.InteractRange)) return;
-            if (target is VendingMachine machine) _cans.Dispense(machine, player, Time.timeAsDouble);
-            else target.HandleInteractOnHost(player.PlayerId);
+            switch (target)
+            {
+                case VendingMachine machine: _cans.Dispense(machine, player, Time.timeAsDouble); break;
+                case TokenSocket socket: UseSocket(player, socket); break;
+                case TokenCrate crate: UseCrate(player, crate); break;
+                case TriggerSwitch trigger: _mission.HostCycleTrigger(trigger.Slot); break;
+                default: target.HandleInteractOnHost(player.PlayerId); break;
+            }
+        }
+
+        // ---------- building sequences ----------
+
+        /// <summary>Inserts the carried token, takes the one in the socket, or swaps them.</summary>
+        private void UseSocket(CrewPlayer player, TokenSocket socket)
+        {
+            var inHand = _cans.TakeToken(player);
+            // Something else in the hands.
+            if (player.IsCarrying) return;
+            var previous = _mission.HostExchange(socket.Slot, socket.Socket, inHand ?? TokenDefinition.Empty);
+            if (previous != TokenDefinition.Empty) _cans.GiveToken(player, previous);
+        }
+
+        private void UseCrate(CrewPlayer player, TokenCrate crate)
+        {
+            if (_cans.TakeToken(player) == null) _cans.GiveToken(player, crate.Token);
+        }
+
+        /// <summary>Host: a hit knocked a token out of its socket; it lands on the deck in front of the rack.</summary>
+        internal void HostSpillToken(int slot, int socket, char token)
+        {
+            var deck = EngineeringDeck.Active;
+            if (deck == null || !InMission) return;
+            var velocity = new Vector3(Random.Range(-0.4f, 0.4f), 0f, -1f) * _mission.Tuning.KnockOutSpeed + Vector3.up * _mission.Tuning.KnockOutLift;
+            _cans.SpillToken(token, deck.SocketAt(slot, socket).TokenPosition, velocity);
         }
 
         // ---------- carrying cans ----------
 
         internal void HandlePickUp(CrewPlayer player, ulong canObjectId)
         {
-            if (PlayersActive && !player.IsFalling) _cans.PickUp(player, canObjectId);
+            if (IsWalking(player.PlayerId) && !player.IsFalling) _cans.PickUp(player, canObjectId);
         }
 
         internal void HandleDrop(CrewPlayer player, Vector3 handPosition)
         {
-            if (PlayersActive) _cans.Drop(player, handPosition);
+            if (IsWalking(player.PlayerId)) _cans.Drop(player, handPosition);
         }
 
         internal void HandleThrow(CrewPlayer player, Vector3 handPosition, Vector3 direction)
         {
-            if (PlayersActive) _cans.Throw(player, handPosition, direction, Time.timeAsDouble);
+            if (IsWalking(player.PlayerId)) _cans.Throw(player, handPosition, direction, Time.timeAsDouble);
         }
 
         internal void HandleCatch(CrewPlayer player)
         {
-            if (PlayersActive && !player.IsFalling) _cans.OpenCatch(player, Time.timeAsDouble);
+            if (IsWalking(player.PlayerId) && !player.IsFalling) _cans.OpenCatch(player, Time.timeAsDouble);
         }
 
         internal void HandleUse(CrewPlayer player)
         {
-            if (PlayersActive) _cans.Use(player, Time.timeAsDouble);
+            if (IsWalking(player.PlayerId)) _cans.Use(player, Time.timeAsDouble);
         }
 
         internal void ForceDrop(CrewPlayer player)
@@ -212,13 +262,27 @@ namespace Kadenz.Net
             if (_flow.IsLaunchedCrew(player.PlayerId)) _flow.RequestReturn();
         }
 
+        /// <summary>Host, alone in the crew room: fly and build by changing seats.</summary>
+        public void LaunchSolo()
+        {
+            if (!IsServer || !InCrewRoom || _players.Count != 1) return;
+            _flow.LaunchSolo(_players[0].PlayerId);
+            PublishState();
+        }
+
+        /// <summary>Host in a solo mission: from the cockpit to the deck and back. The ship flies on.</summary>
+        public void ChangeSoloSeat()
+        {
+            if (IsServer && IsSolo && InMission) _soloOnDeck.Value = !_soloOnDeck.Value;
+        }
+
         // ---------- playtest cheats (host only, see CrewCheats) ----------
 
         /// <summary>Puts the two lowest-slot players into the engineer and pilot zones; the normal countdown follows.</summary>
         internal void CheatOccupyBothZones()
         {
             var room = CrewRoom.Active;
-            if (!IsServer || !PlayersActive || room == null || _players.Count < 2)
+            if (!IsServer || !InCrewRoom || room == null || _players.Count < 2)
             {
                 Debug.Log("[Cheat] Launch needs the crew room and at least two players.");
                 return;
@@ -236,8 +300,11 @@ namespace Kadenz.Net
 
         internal void CheatResetPlayers()
         {
-            if (!IsServer || !PlayersActive) return;
-            foreach (var player in _players) Place(player);
+            if (!IsServer) return;
+            foreach (var player in _players)
+            {
+                if (IsWalking(player.PlayerId)) Place(player);
+            }
         }
 
         internal void CheatResetProps()
@@ -261,23 +328,34 @@ namespace Kadenz.Net
             if (!IsServer || !IsSpawned) return;
 
             var room = CrewRoom.Active;
-            if (PlayersActive && room != null)
+            if (room != null && (InCrewRoom || InMission))
             {
-                _positions.Clear();
+                _walkers.Clear();
                 foreach (var player in _players)
                 {
-                    if (IsPlaced(player)) _positions.Add(new PlayerPosition(player.PlayerId, player.FloorPosition));
+                    if (IsWalking(player.PlayerId)) _walkers.Add(player);
                 }
-                foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
-                _zoneTracker.Update(_zoneAreas, _positions);
-                _referee.Update(_players, room.Props, Time.timeAsDouble, Time.deltaTime);
-                _cans.Update(_players, Time.timeAsDouble);
+                if (InCrewRoom) UpdateZones(room);
+                _referee.Update(_walkers, room.Props, Time.timeAsDouble, Time.deltaTime);
+                _cans.Update(_walkers, Time.timeAsDouble);
                 KeepInsideRoom(room);
             }
 
             _flow.Tick(Time.deltaTime);
+            if (_mission.HostIsOver(Time.deltaTime)) _flow.RequestReturn();
             TryLoadPendingScene();
             PublishState();
+        }
+
+        private void UpdateZones(CrewRoom room)
+        {
+            _positions.Clear();
+            foreach (var player in _walkers)
+            {
+                if (IsPlaced(player)) _positions.Add(new PlayerPosition(player.PlayerId, player.FloorPosition));
+            }
+            foreach (var zone in room.Zones) _zoneAreas[(int)zone.Role] = zone.Area;
+            _zoneTracker.Update(_zoneAreas, _positions);
         }
 
         /// <summary>
@@ -287,7 +365,7 @@ namespace Kadenz.Net
         /// </summary>
         private void KeepInsideRoom(CrewRoom room)
         {
-            foreach (var player in _players)
+            foreach (var player in _walkers)
             {
                 if (!IsPlaced(player) || !room.HasFallenOut(player.Position, _tuning.FallDepth)) continue;
                 var respawn = room.RespawnPosition(player.Slot);
@@ -346,7 +424,6 @@ namespace Kadenz.Net
         {
             _state.Value = _flow.State;
             _countdown.Value = _flow.State == FlowState.Counting ? _flow.CountdownRemaining : -1f;
-            _missionRemaining.Value = _flow.MissionRemaining;
             _engineer.Value = _slots.OccupantOf(Role.Engineer) ?? NoPlayer;
             _pilot.Value = _slots.OccupantOf(Role.Pilot) ?? NoPlayer;
             var launched = _flow.State != FlowState.Idle && _flow.State != FlowState.Counting;
@@ -366,7 +443,9 @@ namespace Kadenz.Net
             foreach (var player in _players) player.HostSetCarried(CrewPlayer.NothingCarried);
             _cans.Clear();
             _pendingRespawns.Clear();
-            _crewRoomReady.Value = false;
+            _areaReady.Value = false;
+            _mission.HostStop();
+            if (SkipSceneLoads) return;
             _pendingScene = sceneName;
             TryLoadPendingScene();
         }
@@ -382,7 +461,23 @@ namespace Kadenz.Net
         private void OnLoadEventCompleted(string sceneName, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
         {
             if (sceneName == SceneNames.CrewRoom) OnCrewRoomLoaded();
-            else if (sceneName == SceneNames.Mission) _flow.OnMissionLoaded();
+            else if (sceneName == SceneNames.Mission) OnMissionSceneLoaded();
+            PublishState();
+        }
+
+        /// <summary>Host: everyone has the mission scene loaded. Tests call this after loading the scene themselves.</summary>
+        internal void OnMissionSceneLoaded()
+        {
+            // The crew may have left while the scene was loading.
+            if (_flow.State != FlowState.Launching) return;
+            _cans.Clear();
+            _referee.Reset();
+            _soloOnDeck.Value = false;
+            _mission.HostStart(Random.Range(1, int.MaxValue));
+            // The pilot too: their (hidden) body has to be somewhere sensible, and solo players use it.
+            foreach (var player in _players) Place(player);
+            _flow.OnMissionLoaded();
+            _areaReady.Value = true;
             PublishState();
         }
 
@@ -394,7 +489,7 @@ namespace Kadenz.Net
             _referee.Reset();
             _flow.OnHubLoaded();
             foreach (var player in _players) Place(player);
-            _crewRoomReady.Value = true;
+            _areaReady.Value = true;
             PublishState();
         }
     }

@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 namespace Kadenz.Net
@@ -33,11 +34,26 @@ namespace Kadenz.Net
                 return;
             }
 
-            GUILayout.BeginArea(new Rect(10, 10, 260, 60), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 260, 84), GUI.skin.box);
             var role = nm.IsHost ? "Host" : nm.IsConnectedClient ? "Client" : "Connecting...";
             GUILayout.Label($"{role} (id {nm.LocalClientId})  players: {CrewPlayer.AllFor(nm).Count}");
             if (GUILayout.Button("Disconnect")) _connection.Disconnect();
+            DrawMissionButton(nm);
             GUILayout.EndArea();
+        }
+
+        private static void DrawMissionButton(NetworkManager nm)
+        {
+            var session = CrewSession.For(nm);
+            if (session == null) return;
+            if (session.InCrewRoom && nm.IsHost && CrewPlayer.AllFor(nm).Count == 1)
+            {
+                if (GUILayout.Button("Fly alone (Tab changes seats)")) session.LaunchSolo();
+            }
+            else if (session.InMission && (nm.LocalClientId == session.LaunchedPilot || nm.LocalClientId == session.LaunchedEngineer))
+            {
+                if (GUILayout.Button("Back to the crew room")) CrewPlayer.FindFor(nm, nm.LocalClientId).RequestReturn();
+            }
         }
     }
 }

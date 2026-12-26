@@ -231,5 +231,20 @@ namespace Kadenz.Tests.EditMode
 
             Assert.That(_flow.State, Is.EqualTo(FlowState.Counting));
         }
+
+        [Test]
+        public void LaunchSolo_GivesOnePlayerBothRoles_AndTheMissionHasNoTimeLimit()
+        {
+            var flow = new HubFlow(new RoleSlots(), new HubFlowConfig(Countdown, 0f));
+            flow.LaunchSolo(7);
+            Assert.That(flow.State, Is.EqualTo(FlowState.Launching));
+            Assert.That(flow.LaunchedPilot, Is.EqualTo(7));
+            Assert.That(flow.LaunchedEngineer, Is.EqualTo(7));
+            flow.OnMissionLoaded();
+            flow.Tick(10000f);
+            Assert.That(flow.State, Is.EqualTo(FlowState.InMission));
+            flow.RequestReturn();
+            Assert.That(flow.State, Is.EqualTo(FlowState.Returning));
+        }
     }
 }

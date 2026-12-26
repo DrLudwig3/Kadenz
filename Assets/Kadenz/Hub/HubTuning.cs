@@ -110,7 +110,6 @@ namespace Kadenz.Hub
 
         [Header("Flow")]
         [Min(0f)] public float CountdownSeconds = 2f;
-        [Min(0f)] public float MissionStubSeconds = 6f;
         [Tooltip("Edge length of a square role zone (m).")]
         [Min(0.5f)] public float ZoneSize = 2f;
 
@@ -141,6 +140,7 @@ namespace Kadenz.Hub
 
         public BumpConfig ToBumpConfig() => new BumpConfig(BumpImpulse, StaggerDuration, BumpRadius);
 
-        public HubFlowConfig ToFlowConfig() => new HubFlowConfig(CountdownSeconds, MissionStubSeconds);
+        // No time limit: the pilot's machine reports when a mission is over.
+        public HubFlowConfig ToFlowConfig() => new HubFlowConfig(CountdownSeconds, 0f);
     }
 }

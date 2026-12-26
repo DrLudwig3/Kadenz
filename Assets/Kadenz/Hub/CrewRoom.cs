@@ -5,8 +5,9 @@ using UnityEngine;
 namespace Kadenz.Hub
 {
     /// <summary>
-    /// Scene entry point of the crew room: role zones, spawn points and interactables.
-    /// <see cref="Active"/> is set while the crew room scene is loaded, so the persistent
+    /// Scene entry point of a place players walk around in: the crew room, and the engineering deck in a
+    /// mission (which has no role zones). Holds spawn points, interactables and loose props.
+    /// <see cref="Active"/> is set while such a scene is loaded, so the persistent
     /// session objects can reach it without searching the scene.
     /// </summary>
     public sealed class CrewRoom : MonoBehaviour
@@ -99,13 +100,13 @@ namespace Kadenz.Hub
         }
 
         /// <summary>The closest interactable with something to do (a prompt) within <paramref name="range"/>, or null.</summary>
-        public Interactable FindNearestInteractable(Vector3 position, float range)
+        public Interactable FindNearestInteractable(Vector3 position, float range, HandContent hands)
         {
             Interactable best = null;
             var bestDistance = float.MaxValue;
             foreach (var candidate in _interactables)
             {
-                if (!candidate.HasPrompt || !candidate.IsInRange(position, range)) continue;
+                if (!candidate.IsInRange(position, range) || string.IsNullOrEmpty(candidate.PromptFor(hands))) continue;
                 var distance = (candidate.AnchorPosition - position).sqrMagnitude;
                 if (distance < bestDistance)
                 {

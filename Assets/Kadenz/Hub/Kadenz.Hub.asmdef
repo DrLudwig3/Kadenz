@@ -3,6 +3,7 @@
     "rootNamespace": "Kadenz.Hub",
     "references": [
         "Kadenz.Core",
+        "Kadenz.Content",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

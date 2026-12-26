@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using Kadenz.Content;
 using Kadenz.Core;
 using Kadenz.Hub;
-using Kadenz.MissionStub;
 using Kadenz.Net;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -17,11 +17,11 @@ using UnityEngine.SceneManagement;
 namespace Kadenz.Editor
 {
     /// <summary>
-    /// Builds slice 0 content (layers, materials, prefabs, greybox scenes, build list) from code.
+    /// Builds the greybox content (layers, materials, prefabs, greybox scenes, build list) from code.
     /// Each step overwrites what it generated before, so run it again after changing this file.
     /// Art later replaces the visual children through prefab variants, not by editing this builder.
     /// </summary>
-    public static class ContentBuilder
+    public static partial class ContentBuilder
     {
         public const string PlayerLayerName = "Player";
         public const string SmallPropLayerName = "SmallProp";
@@ -51,16 +51,18 @@ namespace Kadenz.Editor
             var player = BuildPlayerPrefab();
             var can = BuildCanPrefab();
             var trash = BuildTrashPrefab();
-            var session = BuildSessionPrefab(can, trash);
-            var networkManager = BuildNetworkManagerPrefab(player, session, can, trash);
+            var missionTuning = MissionAssets.EnsureTuning();
+            var token = BuildTokenPrefab(missionTuning);
+            var session = BuildSessionPrefab(can, trash, token, missionTuning);
+            var networkManager = BuildNetworkManagerPrefab(player, session, can, trash, token);
             BuildBootScene(networkManager);
             BuildCrewRoomScene();
-            BuildMissionScene();
+            BuildMissionScene(missionTuning);
             ConfigureBuildSettings();
             RefreshInSceneNetworkIds(CrewRoomScenePath);
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(BootScenePath);
-            return "Built slice 0 content.";
+            return "Built the greybox content.";
         }
 
         // ---------- project settings ----------
@@ -111,15 +113,21 @@ namespace Kadenz.Editor
             Material(lit, "M_Dark", new Color(0.12f, 0.10f, 0.09f));
             Material(lit, "M_Can", new Color(0.20f, 0.65f, 0.70f));
             var trail = Material(unlit, "M_Trail", Color.white);
-            trail.SetFloat("_Surface", 1f); // transparent
-            trail.SetFloat("_Blend", 0f);
-            trail.SetOverrideTag("RenderType", "Transparent");
-            trail.renderQueue = (int)RenderQueue.Transparent;
-            trail.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            trail.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            trail.SetInt("_ZWrite", 0);
-            trail.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            EditorUtility.SetDirty(trail);
+            MakeTransparent(trail);
+            BuildMissionMaterials();
+        }
+
+        private static void MakeTransparent(Material material)
+        {
+            material.SetFloat("_Surface", 1f); // transparent
+            material.SetFloat("_Blend", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite", 0);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            EditorUtility.SetDirty(material);
         }
 
         private static Material Material(Shader shader, string name, Color color)
@@ -303,13 +311,20 @@ namespace Kadenz.Editor
             const float radius = 0.09f;
             const float height = 0.28f;
             var (root, prop, collider, visual) = SmallPropRoot("PF_Can", radius, height, 0.3f);
-            var can = root.AddComponent<Can>();
-            var crewCan = root.AddComponent<CrewCan>();
-
             Primitive(PrimitiveType.Cylinder, "SM_Can", visual.transform, new Vector3(0f, height * 0.5f, 0f),
                 new Vector3(radius * 2f, height * 0.5f, radius * 2f), Mat("M_Can"), collider: false);
             Primitive(PrimitiveType.Cylinder, "SM_CanLid", visual.transform, new Vector3(0f, height + 0.005f, 0f),
                 new Vector3(radius * 1.7f, 0.006f, radius * 1.7f), Mat("M_Brass"), collider: false);
+
+            AddCanParts(root, prop, collider, visual);
+            return SavePrefab(root, CanPrefabPath);
+        }
+
+        /// <summary>What makes a small prop carriable: pick up, drop, throw and catch.</summary>
+        private static void AddCanParts(GameObject root, DashableProp prop, Collider collider, GameObject visual)
+        {
+            var can = root.AddComponent<Can>();
+            var crewCan = root.AddComponent<CrewCan>();
 
             // Star shown while the local player could catch the can; outside Visual, so it does not tumble.
             var sparkle = Child("CatchSparkle", root.transform, Vector3.zero);
@@ -325,7 +340,6 @@ namespace Kadenz.Editor
             Assign(can, "_collider", collider);
             Assign(crewCan, "_can", can);
             Assign(crewCan, "_prop", prop);
-            return SavePrefab(root, CanPrefabPath);
         }
 
         /// <summary>A crushed can left after drinking; shrinks away after a few seconds.</summary>
@@ -343,18 +357,22 @@ namespace Kadenz.Editor
             return SavePrefab(root, TrashPrefabPath);
         }
 
-        private static GameObject BuildSessionPrefab(GameObject can, GameObject trash)
+        private static GameObject BuildSessionPrefab(GameObject can, GameObject trash, GameObject token, MissionTuning missionTuning)
         {
             var root = new GameObject("PF_CrewSession");
             root.AddComponent<NetworkObject>();
+            var mission = root.AddComponent<MissionLink>();
+            Assign(mission, "_tuning", missionTuning);
             var session = root.AddComponent<CrewSession>();
+            Assign(session, "_mission", mission);
+            Assign(session, "_tokenPrefab", token.GetComponent<NetworkObject>());
             Assign(session, "_tuning", ProjectAssets.EnsureTuning());
             Assign(session, "_canPrefab", can.GetComponent<NetworkObject>());
             Assign(session, "_trashPrefab", trash.GetComponent<NetworkObject>());
             return SavePrefab(root, SessionPrefabPath);
         }
 
-        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can, GameObject trash)
+        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can, GameObject trash, GameObject token)
         {
             var root = new GameObject("PF_NetworkManager");
             var networkManager = root.AddComponent<NetworkManager>();
@@ -371,7 +389,7 @@ namespace Kadenz.Editor
                 ConnectionApproval = true,
                 TickRate = 60,
             };
-            var prefabs = EnsurePrefabList(player, session, can, trash);
+            var prefabs = EnsurePrefabList(player, session, can, trash, token);
             networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
 
             Assign(connection, "_networkManager", networkManager);
@@ -665,27 +683,6 @@ namespace Kadenz.Editor
             Assign(zone, "_label", text);
             Assign(zone, "_anchor", anchor.transform);
             return zone;
-        }
-
-        private static void BuildMissionScene()
-        {
-            var scene = NewScene();
-            var cam = Camera(new Vector3(0f, 8f, -8f), Quaternion.Euler(45f, 0f, 0f));
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.35f, 0.5f, 0.65f);
-            Sun();
-            var root = new GameObject("MissionStub");
-            Primitive(PrimitiveType.Cube, "SM_Ground", root.transform, new Vector3(0f, -0.1f, 0f), new Vector3(14f, 0.2f, 8f), Mat("M_Floor"));
-            var cockpit = Primitive(PrimitiveType.Cube, "SM_CockpitMarker", root.transform, new Vector3(3.5f, 1f, 0f), new Vector3(1.6f, 2f, 1.6f), Mat("M_Zone"));
-            var engineering = Primitive(PrimitiveType.Cube, "SM_EngineeringMarker", root.transform, new Vector3(-3.5f, 1f, 0f), new Vector3(1.6f, 2f, 1.6f), Mat("M_Zone"));
-            var cockpitLabel = Label("CockpitLabel", root.transform, new Vector3(3.5f, 2.2f, 0f), 0.07f);
-            var engineeringLabel = Label("EngineeringLabel", root.transform, new Vector3(-3.5f, 2.2f, 0f), 0.07f);
-            var view = root.AddComponent<MissionStubView>();
-            Assign(view, "_cockpitMarker", cockpit.GetComponent<Renderer>());
-            Assign(view, "_engineeringMarker", engineering.GetComponent<Renderer>());
-            Assign(view, "_cockpitLabel", cockpitLabel);
-            Assign(view, "_engineeringLabel", engineeringLabel);
-            Save(scene, MissionScenePath);
         }
 
         /// <summary>

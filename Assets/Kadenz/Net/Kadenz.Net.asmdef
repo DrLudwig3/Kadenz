@@ -3,7 +3,9 @@
     "rootNamespace": "Kadenz.Net",
     "references": [
         "Kadenz.Core",
+        "Kadenz.Content",
         "Kadenz.Hub",
+        "Unity.Collections",
         "Unity.InputSystem",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",

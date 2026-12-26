@@ -1,12 +1,14 @@
 {
-    "name": "Kadenz.MissionStub",
-    "rootNamespace": "Kadenz.MissionStub",
+    "name": "Kadenz.Pilot",
+    "rootNamespace": "Kadenz.Pilot",
     "references": [
         "Kadenz.Core",
+        "Kadenz.Content",
         "Kadenz.Hub",
         "Kadenz.Net",
+        "Unity.InputSystem",
         "Unity.Netcode.Runtime",
-        "Unity.InputSystem"
+        "Wald.CheatConsole.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

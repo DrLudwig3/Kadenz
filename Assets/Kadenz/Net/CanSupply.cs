@@ -9,6 +9,7 @@ namespace Kadenz.Net
     /// <summary>
     /// Host-side: cans from vending machines (cooldown, cap on live cans; the oldest loose can goes when
     /// the cap is reached), carrying them, dropping them, and drinking them (the can becomes short-lived trash).
+    /// Tokens on the engineering deck are carried, dropped, thrown and caught the same way.
     /// </summary>
     internal sealed class CanSupply
     {
@@ -22,17 +23,23 @@ namespace Kadenz.Net
         private readonly NetworkManager _networkManager;
         private readonly NetworkObject _canPrefab;
         private readonly NetworkObject _trashPrefab;
+        private readonly NetworkObject _tokenPrefab;
+        private readonly int _maxLooseTokens;
         private readonly HubTuning _tuning;
         private readonly Dispenser _dispenser;
         private readonly ThrowCatch _throws;
         private readonly LinkedList<CrewCan> _live = new LinkedList<CrewCan>();
+        private readonly LinkedList<CrewCan> _tokens = new LinkedList<CrewCan>();
         private readonly List<(NetworkObject trash, double despawnAt)> _trash = new List<(NetworkObject, double)>();
 
-        public CanSupply(NetworkManager networkManager, NetworkObject canPrefab, NetworkObject trashPrefab, HubTuning tuning)
+        public CanSupply(NetworkManager networkManager, NetworkObject canPrefab, NetworkObject trashPrefab, NetworkObject tokenPrefab,
+            HubTuning tuning, int maxLooseTokens)
         {
             _networkManager = networkManager;
             _canPrefab = canPrefab;
             _trashPrefab = trashPrefab;
+            _tokenPrefab = tokenPrefab;
+            _maxLooseTokens = maxLooseTokens;
             _tuning = tuning;
             _dispenser = new Dispenser(tuning.ToDispenserConfig());
             _throws = new ThrowCatch(tuning.ToThrowConfig());
@@ -48,6 +55,7 @@ namespace Kadenz.Net
         }
 
         public int TrashCount => _trash.Count;
+        public int TokenCount => _tokens.Count;
         public int FlyingCount => _throws.FlyingCount;
 
         // ---------- vending ----------
@@ -61,7 +69,7 @@ namespace Kadenz.Net
             if (_canPrefab == null || machine.DispensePoint == null) return;
             Prune();
             if (!_dispenser.TryDispense(now, out var evictOldest)) return;
-            if (evictOldest) EvictOldestLooseCan();
+            if (evictOldest) EvictOldestLoose(_live);
 
             var point = machine.DispensePoint;
             var instance = Object.Instantiate(_canPrefab, point.position, point.rotation);
@@ -102,17 +110,53 @@ namespace Kadenz.Net
         }
 
         // A carried can is never taken out of someone's hand to make room.
-        private void EvictOldestLooseCan()
+        private static void EvictOldestLoose(LinkedList<CrewCan> items)
         {
-            for (var node = _live.First; node != null; node = node.Next)
+            for (var node = items.First; node != null; node = node.Next)
             {
                 if (node.Value.IsHeld) continue;
                 var can = node.Value;
-                _live.Remove(node);
+                items.Remove(node);
                 if (can.IsSpawned) can.NetworkObject.Despawn();
                 return;
             }
             // Every can is carried: allow one more over the cap rather than refusing silently.
+        }
+
+        // ---------- tokens ----------
+
+        /// <summary>Puts a new token into a player's empty hands.</summary>
+        public void GiveToken(CrewPlayer player, char symbol)
+        {
+            if (!player.IsCarrying) GiveTo(player, SpawnToken(symbol, player.HoldPoint.position));
+        }
+
+        /// <summary>A token flies out of a socket onto the deck.</summary>
+        public void SpillToken(char symbol, Vector3 position, Vector3 velocity)
+        {
+            var body = SpawnToken(symbol, position).Prop.Body;
+            body.linearVelocity = velocity;
+            body.angularVelocity = Random.insideUnitSphere * (_tuning.ThrowSpin * 0.3f);
+        }
+
+        /// <summary>Takes the carried token out of the game and returns it; null when the player carries none.</summary>
+        public char? TakeToken(CrewPlayer player)
+        {
+            var symbol = player.CarriedToken;
+            if (symbol == null || !TryGetCarried(player, out var item)) return null;
+            Remove(item.NetworkObject);
+            return symbol;
+        }
+
+        private CrewCan SpawnToken(char symbol, Vector3 position)
+        {
+            if (_tokens.Count >= _maxLooseTokens) EvictOldestLoose(_tokens);
+            var instance = Object.Instantiate(_tokenPrefab, position, Quaternion.identity);
+            instance.SpawnWithOwnership(NetworkManager.ServerClientId);
+            instance.GetComponent<CrewToken>().HostSetSymbol(symbol);
+            var item = instance.GetComponent<CrewCan>();
+            _tokens.AddLast(item);
+            return item;
         }
 
         // ---------- carrying ----------
@@ -216,7 +260,7 @@ namespace Kadenz.Net
         /// <summary>Drinks the carried can: it disappears and a crushed can is tossed away.</summary>
         public void Use(CrewPlayer player, double now)
         {
-            if (!TryGetCarried(player, out var can)) return;
+            if (player.CarriedToken != null || !TryGetCarried(player, out var can)) return;
             var hand = player.HoldPoint.position;
             player.HostSetCarried(CrewPlayer.NothingCarried);
             can.HostSetHolder(CrewSession.NoPlayer);
@@ -256,14 +300,8 @@ namespace Kadenz.Net
         {
             UpdateFlights(players, now);
 
-            foreach (var can in _live)
-            {
-                if (can == null) continue;
-                if (can.IsSpawned) UpdatePublishedFlight(can);
-                if (!can.IsHeld) continue;
-                var holder = CrewPlayer.FindFor(_networkManager, can.Holder);
-                if (holder != null) can.Prop.MoveCarried(holder.HoldPoint.position, holder.HoldPoint.rotation);
-            }
+            foreach (var can in _live) UpdateItem(can);
+            foreach (var token in _tokens) UpdateItem(token);
 
             for (var i = _trash.Count - 1; i >= 0; i--)
             {
@@ -272,6 +310,15 @@ namespace Kadenz.Net
                 if (trash != null && trash.IsSpawned) trash.Despawn();
                 _trash.RemoveAt(i);
             }
+        }
+
+        private void UpdateItem(CrewCan item)
+        {
+            if (item == null) return;
+            if (item.IsSpawned) UpdatePublishedFlight(item);
+            if (!item.IsHeld) return;
+            var holder = CrewPlayer.FindFor(_networkManager, item.Holder);
+            if (holder != null) item.Prop.MoveCarried(holder.HoldPoint.position, holder.HoldPoint.rotation);
         }
 
         private void UpdateFlights(IReadOnlyList<CrewPlayer> players, double now)
@@ -335,9 +382,10 @@ namespace Kadenz.Net
         {
             if (prop == null) return;
             var can = prop.GetComponent<CrewCan>();
-            if (can != null && _live.Remove(can))
+            var isCan = can != null && _live.Remove(can);
+            if (isCan) _dispenser.OnItemRemoved();
+            if (isCan || (can != null && _tokens.Remove(can)))
             {
-                _dispenser.OnItemRemoved();
                 if (can.IsHeld)
                 {
                     var holder = CrewPlayer.FindFor(_networkManager, can.Holder);
@@ -353,6 +401,7 @@ namespace Kadenz.Net
         public void Clear()
         {
             _live.Clear();
+            _tokens.Clear();
             _trash.Clear();
             _dispenser.Clear();
             _throws.Clear();
@@ -363,7 +412,7 @@ namespace Kadenz.Net
             can = null;
             if (!_networkManager.SpawnManager.SpawnedObjects.TryGetValue(objectId, out var networkObject)) return false;
             can = networkObject.GetComponent<CrewCan>();
-            return can != null && _live.Contains(can);
+            return can != null && (_live.Contains(can) || _tokens.Contains(can));
         }
 
         private bool TryGetCarried(CrewPlayer player, out CrewCan can)

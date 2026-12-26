@@ -12,7 +12,7 @@ EditorBuildSettings:
     path: Assets/Kadenz/Scenes/Hub_CrewRoom.unity
     guid: b4111ebeb9a0a8449b8ce960f6960fcd
   - enabled: 1
-    path: Assets/Kadenz/Scenes/Mission_Stub.unity
-    guid: 065d2d86cf2996c449354688bf4ad6ce
+    path: Assets/Kadenz/Scenes/Mission_Airship.unity
+    guid: 8097351de18ff134584fe8ffb700c5c5
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
