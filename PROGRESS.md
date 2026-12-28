@@ -5,6 +5,7 @@
 ## Status
 
 - **Slices 1 and 2 are built (2026-12-26)**, including a walkable engineering deck. All human checkpoints are pending. Best guesses for the owner to confirm: `docs/OPEN_QUESTIONS.md`.
+- **Engineers' ship rebuilt (2026-12-28)** from the owner's sketch, see "Airship layout" below. Next: the owner tries it (navigation with the lower rear gondolas, throwing, size).
 - **Slice 0:** treated as done by the owner (2026-12-26); the two-person playtest is still to come.
 - **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1", plus the requested crew room toys (vending machine, carrying, drinking, throwing, catching). Waiting for the next playtest.
 - **History and reasons:** `docs/design/DECISION_LOG.md` records every request, decision and lesson learned (planning and implementation).
@@ -44,6 +45,14 @@
 - The other way round (Editor host = pilot, build = engineer), also with two processes: the engineer builds `LALAL` with key presses in the build, the pilot fires it, a hit throws the `X` out of a rack and it lies on the engineer's bridge.
 - Solo flight and seat change in the Editor; views checked on screenshots.
 - **Not tried:** a human playing it, real mouse and gamepad in the cockpit (bindings are covered by `PilotMap_...`), two real machines, 3–4 players in a real session.
+
+## Airship layout (2026-12-28)
+
+- Built by `Editor/EngineeringDeckBuilder.cs`: `s_hull` (outline), `s_gondolas` (position, height, bridge per slot). `+Z` is the bow.
+- The loadout decides what the ship can do: the length of a slot's sequence is its number of open sockets, an empty sequence means the gondola is out of order (`EngineeringDeck.Show`). Both are replicated in `LoadoutState`, so upgrades only have to change the loadout.
+- `MissionView` lets the deck camera follow the engineer. `CrewToken` brakes tokens on the host when they land.
+- Self-tested: EditMode 147/147, PlayMode 29/29 (new: floor below every place to stand, throws from the railing onto each working gondola, a repaired fourth gondola and an 8-socket gun over the network). A character walked to all crates, levers and sockets with stick input, 48 of 48 points. Two processes (Editor = pilot host, dev build = engineer, direct connection): the engineer built `LALAL` and threw a token across the gap onto the catwalk, requests sent from the client by script, not by key presses.
+- **Not tried:** a human playing it; whether the size, the ramps and the throwing work in practice.
 
 ## Self-test log (Editor host + development build client, driven through the Pipeline)
 

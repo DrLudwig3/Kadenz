@@ -19,6 +19,10 @@ namespace Kadenz.Pilot
 
         [SerializeField] private Camera _pilotCamera;
         [SerializeField] private Camera _deckCamera;
+        [Tooltip("How quickly the deck camera catches up with the engineer (1/s).")]
+        [SerializeField, Min(0f)] private float _deckFollowSpeed = 7f;
+        [Tooltip("How far (m) from the middle of the ship the point the deck camera looks at can be.")]
+        [SerializeField] private Vector2 _deckFollowLimits = new Vector2(8f, 8f);
         [SerializeField] private PilotInputReader _input;
         [SerializeField] private FieldView _field;
         [SerializeField] private TerrainView _terrain;
@@ -27,7 +31,9 @@ namespace Kadenz.Pilot
         private MissionLink _link;
         private PilotRunner _runner;
         private Vector3 _pilotCameraHome;
-        private Vector3 _deckCameraHome;
+        private Vector3 _deckCameraOffset;
+        private Vector3 _deckFocus;
+        private bool _hasDeckFocus;
         private float _shakeLeft;
         private float _scroll;
 
@@ -37,7 +43,7 @@ namespace Kadenz.Pilot
         private void Awake()
         {
             _pilotCameraHome = _pilotCamera.transform.position;
-            _deckCameraHome = _deckCamera.transform.position;
+            _deckCameraOffset = _deckCamera.transform.position;
             ShowSeat(false);
         }
 
@@ -61,7 +67,25 @@ namespace Kadenz.Pilot
             if (isPilot) Fly(session, flying);
             else FollowScroll();
             _terrain.Show(_link.Info.Seed, _scroll);
+        }
+
+        // After everyone has moved.
+        private void LateUpdate()
+        {
+            FollowEngineer();
             Shake();
+        }
+
+        private void FollowEngineer()
+        {
+            var engineer = CrewPlayer.Local;
+            if (engineer == null) return;
+            var target = engineer.transform.position;
+            target = new Vector3(
+                Mathf.Clamp(target.x, -_deckFollowLimits.x, _deckFollowLimits.x), 0f,
+                Mathf.Clamp(target.z, -_deckFollowLimits.y, _deckFollowLimits.y));
+            _deckFocus = _hasDeckFocus ? Vector3.Lerp(_deckFocus, target, 1f - Mathf.Exp(-_deckFollowSpeed * Time.deltaTime)) : target;
+            _hasDeckFocus = true;
         }
 
         private void Subscribe(MissionLink link)
@@ -128,7 +152,7 @@ namespace Kadenz.Pilot
             _shakeLeft = Mathf.Max(0f, _shakeLeft - Time.deltaTime);
             var offset = Random.insideUnitSphere * (ShakeDistance * _shakeLeft / ShakeTime);
             _pilotCamera.transform.position = _pilotCameraHome + offset;
-            _deckCamera.transform.position = _deckCameraHome + offset;
+            _deckCamera.transform.position = _deckFocus + _deckCameraOffset + offset;
         }
 
         private void OnGUI()

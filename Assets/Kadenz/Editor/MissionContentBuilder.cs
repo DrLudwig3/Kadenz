@@ -21,14 +21,6 @@ namespace Kadenz.Editor
         public const string GroundLayerName = "Ground";
         public const string TokenPrefabPath = PrefabDir + "/PF_Token.prefab";
 
-        // Engineering deck: two platforms joined by three bridges, one rack on each bridge.
-        private const float PlatformInner = 4.6f;
-        private const float PlatformOuter = 7.2f;
-        private const float DeckHalfDepth = 4.1f;
-        private const float BridgeWidth = 1.5f;
-        private const float SocketSpacing = 0.83f;
-        private static readonly float[] s_bridgeZ = { 2.8f, 0f, -2.8f };
-
         private const float GroundY = -12f;
 
         private static void BuildMissionMaterials()
@@ -39,6 +31,9 @@ namespace Kadenz.Editor
             Material(lit, "M_Drifter", new Color(0.45f, 0.30f, 0.55f));
             Material(lit, "M_Shooter", new Color(0.70f, 0.22f, 0.30f));
             Material(lit, "M_Rammer", new Color(0.25f, 0.25f, 0.32f));
+            Material(lit, "M_Iron", new Color(0.50f, 0.50f, 0.49f));
+            Material(lit, "M_Gun", new Color(0.33f, 0.37f, 0.40f));
+            Material(lit, "M_Glow", new Color(1f, 0.55f, 0.15f));
             var shield = Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"), "M_Shield", new Color(0.4f, 0.75f, 1f, 0.35f));
             MakeTransparent(shield);
         }
@@ -90,7 +85,8 @@ namespace Kadenz.Editor
             var pilotCamera = Camera(new Vector3(0f, 16.5f, -0.9f), Quaternion.Euler(90f, 0f, 0f));
             pilotCamera.name = "Pilot Camera";
             pilotCamera.cullingMask = (1 << pilotLayer) | (1 << groundLayer);
-            var deckCamera = Camera(new Vector3(0f, 14.2f, -10.2f), Quaternion.Euler(55f, 0f, 0f));
+            // Relative to the engineer it follows.
+            var deckCamera = Camera(new Vector3(0f, 12.6f, -8.8f), Quaternion.Euler(55f, 0f, 0f));
             deckCamera.name = "Deck Camera";
             deckCamera.cullingMask = ~(1 << pilotLayer);
             foreach (var cam in new[] { pilotCamera, deckCamera })
@@ -181,139 +177,5 @@ namespace Kadenz.Editor
         }
 
         private static Transform Template(string name, Transform parent) => Child(name, parent, Vector3.zero).transform;
-
-        // ---------- engineering deck ----------
-
-        private static void BuildDeck(MissionTuning tuning)
-        {
-            var greybox = new GameObject("Greybox_Deck").transform;
-            const float platformWidth = PlatformOuter - PlatformInner;
-            const float platformX = (PlatformOuter + PlatformInner) * 0.5f;
-            foreach (var side in new[] { -1f, 1f })
-            {
-                var name = side < 0f ? "West" : "East";
-                Primitive(PrimitiveType.Cube, $"SM_Platform_{name}", greybox, new Vector3(side * platformX, -0.1f, 0f),
-                    new Vector3(platformWidth, 0.2f, DeckHalfDepth * 2f), Mat("M_Floor"));
-                // Behind the crates there is a railing; every other edge is open.
-                Primitive(PrimitiveType.Cube, $"SM_Railing_{name}", greybox, new Vector3(side * (PlatformOuter + 0.05f), 0.3f, 0f),
-                    new Vector3(0.1f, 0.6f, DeckHalfDepth * 2f), Mat("M_Wall"));
-            }
-            for (var i = 0; i < s_bridgeZ.Length; i++)
-            {
-                Primitive(PrimitiveType.Cube, $"SM_Bridge_{i + 1}", greybox, new Vector3(0f, -0.1f, s_bridgeZ[i]),
-                    new Vector3(PlatformInner * 2f, 0.2f, BridgeWidth), Mat("M_Floor"));
-                Primitive(PrimitiveType.Cube, $"SM_BridgeTrim_{i + 1}", greybox, new Vector3(0f, 0.01f, s_bridgeZ[i] - BridgeWidth * 0.5f + 0.05f),
-                    new Vector3(PlatformInner * 2f, 0.02f, 0.1f), Mat("M_Brass"), collider: false);
-            }
-
-            var logic = new GameObject("EngineeringDeck");
-            var room = logic.AddComponent<CrewRoom>();
-            var deck = logic.AddComponent<EngineeringDeck>();
-            var interactables = new List<Object>();
-            var sockets = new List<Object>();
-            var signs = new Object[Loadout.SlotCount];
-
-            for (var slot = 0; slot < Loadout.SlotCount; slot++) signs[slot] = BuildRack(logic.transform, slot, sockets, interactables);
-
-            // Neutral tokens and attack on the left, the special ones on the right: building means walking.
-            var tokens = tuning.Library.Tokens;
-            for (var i = 0; i < tokens.Length; i++)
-            {
-                var side = i < 4 ? -1f : 1f;
-                var z = 3f - i % 4 * 2f;
-                interactables.Add(BuildCrate(logic.transform, tuning.Library, tokens[i].Symbol, new Vector3(side * (PlatformOuter - 0.45f), 0f, z), -side));
-            }
-
-            var spawnRoot = Child("SpawnPoints", logic.transform, Vector3.zero).transform;
-            var spawns = new Object[4];
-            for (var i = 0; i < spawns.Length; i++)
-            {
-                var spawn = Child($"Spawn_{i + 1:00}", spawnRoot, new Vector3(i % 2 == 0 ? -5.4f : 5.4f, 0f, i < 2 ? -1f : 1f));
-                spawn.transform.rotation = Quaternion.Euler(0f, i % 2 == 0 ? 90f : -90f, 0f);
-                spawns[i] = spawn.transform;
-            }
-
-            var respawn = Child("Anchor_Respawn", logic.transform, new Vector3(5.4f, 0f, 0f));
-            respawn.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
-
-            AssignArray(room, "_zones", new Object[0]);
-            AssignArray(room, "_spawnPoints", spawns);
-            AssignArray(room, "_interactables", interactables.ToArray());
-            AssignArray(room, "_props", new Object[0]);
-            Assign(room, "_targetPrompt", BuildPrompt(logic.transform, "Prompt_Target"));
-            Assign(room, "_respawnPoint", respawn.transform);
-            Assign(deck, "_tuning", tuning);
-            AssignArray(deck, "_sockets", sockets.ToArray());
-            AssignArray(deck, "_signs", signs);
-        }
-
-        /// <summary>One slot of the ship: a row of sockets along the far side of its bridge, a trigger switch and a sign.</summary>
-        private static TextMesh BuildRack(Transform parent, int slot, List<Object> sockets, List<Object> interactables)
-        {
-            const float height = 0.55f;
-            var bridgeZ = s_bridgeZ[slot];
-            var rackZ = bridgeZ + BridgeWidth * 0.5f + 0.1f;
-            var rack = Child($"Rack_{slot + 1}", parent, new Vector3(0f, 0f, rackZ));
-            const float length = SocketSpacing * Loadout.SocketCount + 0.2f;
-            Primitive(PrimitiveType.Cube, "SM_Rack", rack.transform, new Vector3(0f, height * 0.5f, rackZ), new Vector3(length, height, 0.5f), Mat("M_Table"));
-
-            for (var i = 0; i < Loadout.SocketCount; i++)
-            {
-                var x = (i - (Loadout.SocketCount - 1) * 0.5f) * SocketSpacing;
-                var socket = Child($"Socket_{slot + 1}_{i + 1}", rack.transform, new Vector3(x, 0f, rackZ));
-                Primitive(PrimitiveType.Cube, "SM_Socket", socket.transform, new Vector3(x, height + 0.02f, rackZ), new Vector3(0.56f, 0.05f, 0.44f), Mat("M_Brass"), collider: false);
-                var face = BuildTokenFace(socket.transform, new Vector3(x, height + 0.25f, rackZ), 0.4f);
-                var logic = socket.AddComponent<TokenSocket>();
-                // Measured from the middle of the bridge, so the rack on the next bridge is never in reach.
-                Wire(logic, $"socket_{slot}_{i}", new Vector3(x, 0f, bridgeZ + 0.25f), new Vector3(x, height + 0.65f, rackZ));
-                AssignInt(logic, "_slot", slot);
-                AssignInt(logic, "_socket", i);
-                Assign(logic, "_face", face);
-                sockets.Add(logic);
-                interactables.Add(logic);
-            }
-
-            var switchX = -length * 0.5f - 0.35f;
-            var lever = Child($"TriggerSwitch_{slot + 1}", rack.transform, new Vector3(switchX, 0f, rackZ));
-            Primitive(PrimitiveType.Cylinder, "SM_SwitchPost", lever.transform, new Vector3(switchX, 0.35f, rackZ), new Vector3(0.22f, 0.35f, 0.22f), Mat("M_Brass"), collider: false);
-            Primitive(PrimitiveType.Sphere, "SM_SwitchKnob", lever.transform, new Vector3(switchX, 0.8f, rackZ), Vector3.one * 0.26f, Mat("M_Vending"), collider: false);
-            var trigger = lever.AddComponent<TriggerSwitch>();
-            Wire(trigger, $"switch_{slot}", new Vector3(switchX, 0f, bridgeZ + 0.25f), new Vector3(switchX, 1.1f, rackZ));
-            Assign(trigger, "_promptText", "Change trigger");
-            AssignInt(trigger, "_slot", slot);
-            interactables.Add(trigger);
-
-            // On the front of the rack: above it are the prompts and name tags.
-            var sign = Label("Sign", rack.transform, new Vector3(0f, 0.12f, rackZ - 0.27f), 0.05f);
-            sign.text = "";
-            return sign;
-        }
-
-        private static TokenCrate BuildCrate(Transform parent, AbilityLibrary library, char symbol, Vector3 position, float inward)
-        {
-            var root = Child($"Crate_{symbol}", parent, position);
-            Primitive(PrimitiveType.Cube, "SM_Crate", root.transform, position + new Vector3(0f, 0.3f, 0f), new Vector3(0.8f, 0.6f, 0.9f), Mat("M_Prop"));
-            var face = BuildTokenFace(root.transform, position + new Vector3(0f, 0.85f, 0f), 0.42f);
-            var crate = root.AddComponent<TokenCrate>();
-            Wire(crate, $"crate_{symbol}", position + new Vector3(inward * 0.8f, 0f, 0f), position + new Vector3(inward * 0.3f, 1.25f, 0f));
-            AssignInt(crate, "_token", symbol);
-            Assign(crate, "_face", face);
-            Assign(crate, "_library", library);
-            return crate;
-        }
-
-        private static void Wire(Interactable interactable, string id, Vector3 anchor, Vector3 prompt)
-        {
-            Assign(interactable, "_interactionId", id);
-            Assign(interactable, "_anchor", Child("Anchor", interactable.transform, anchor).transform);
-            Assign(interactable, "_promptPoint", Child("PromptPoint", interactable.transform, prompt).transform);
-        }
-
-        private static void AssignInt(Object target, string field, int value)
-        {
-            var so = new SerializedObject(target);
-            so.FindProperty(field).intValue = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
     }
 }

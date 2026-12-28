@@ -114,7 +114,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1182885101
+  GlobalObjectIdHash: 2394149930
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -253,6 +253,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Kadenz.Net::Kadenz.Net.CrewToken
   ShowTopMostFoldoutHeaderGroup: 1
+  _landingSpeed: 0.6
+  _groundBraking: 6
   _face: {fileID: 7392077940378557601}
   _library: {fileID: 11400000, guid: 0a1b5afe02ba7b243b5ba8adcf8c3ae0, type: 2}
 --- !u!1 &1565604970917353051

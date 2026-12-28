@@ -38,8 +38,10 @@ namespace Kadenz.Hub
         public Vector3 PromptPosition => _promptPoint != null ? _promptPoint.position : AnchorPosition + Vector3.up * 1.6f;
         public Vector3 AnchorPosition => _anchor != null ? _anchor.position : transform.position;
 
+        /// <summary>False while switched off, e.g. in a gondola that is out of order.</summary>
         public bool IsInRange(Vector3 position, float range)
         {
+            if (!isActiveAndEnabled) return false;
             var offset = position - AnchorPosition;
             offset.y = 0f;
             return offset.sqrMagnitude <= range * range;

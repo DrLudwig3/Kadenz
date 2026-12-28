@@ -93,10 +93,10 @@ namespace Kadenz.Core.Pilot
         private readonly SequenceLibrary _library;
         private readonly List<Activation> _matches = new List<Activation>();
         private readonly List<float> _strengths = new List<float>();
-        private readonly string[] _tokens = new string[Loadout.SlotCount];
-        private readonly TriggerKind[] _triggers = new TriggerKind[Loadout.SlotCount];
-        private readonly float[] _cooldowns = new float[Loadout.SlotCount];
-        private readonly float[] _cooldownLengths = new float[Loadout.SlotCount];
+        private readonly string[] _tokens = new string[Loadout.MaxSlots];
+        private readonly TriggerKind[] _triggers = new TriggerKind[Loadout.MaxSlots];
+        private readonly float[] _cooldowns = new float[Loadout.MaxSlots];
+        private readonly float[] _cooldownLengths = new float[Loadout.MaxSlots];
         private readonly List<Shot> _shots = new List<Shot>();
         private readonly List<Shot> _enemyShots = new List<Shot>();
         private readonly List<Enemy> _enemies = new List<Enemy>();
@@ -121,8 +121,12 @@ namespace Kadenz.Core.Pilot
             Hull = config.Hull;
             Energy = config.StartEnergy;
             ShipPosition = new Vec2(0f, -config.FieldHalfDepth * 0.6f);
-            for (var slot = 0; slot < Loadout.SlotCount; slot++)
-                SetSlot(slot, config.StartLoadout[slot].Trigger, config.StartLoadout[slot].Tokens);
+            for (var slot = 0; slot < Loadout.MaxSlots; slot++)
+            {
+                // A slot that is out of order has no tokens: it never fires.
+                if (slot < config.StartLoadout.Length) SetSlot(slot, config.StartLoadout[slot].Trigger, config.StartLoadout[slot].Tokens);
+                else SetSlot(slot, default, "");
+            }
         }
 
         public Vec2 ShipPosition { get; private set; }
@@ -216,7 +220,7 @@ namespace Kadenz.Core.Pilot
 
         private void UpdateTriggers(float deltaTime, PilotInput input)
         {
-            for (var slot = 0; slot < Loadout.SlotCount; slot++)
+            for (var slot = 0; slot < Loadout.MaxSlots; slot++)
             {
                 _cooldowns[slot] -= deltaTime;
                 if (_cooldowns[slot] > 0f || !IsSetOff(_triggers[slot], input)) continue;

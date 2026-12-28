@@ -50,10 +50,13 @@ MonoBehaviour:
     StartLoadout:
     - Trigger: 0
       Tokens: LAL
+      Sockets: 6
     - Trigger: 1
       Tokens: RHXAHL
+      Sockets: 6
     - Trigger: 4
       Tokens: RGL
+      Sockets: 6
     MissionSeconds: 180
     ScrollSpeed: 5
     FirstSpawnAfter: 3

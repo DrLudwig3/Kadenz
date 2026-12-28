@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Kadenz.Pilot
 {
     /// <summary>
-    /// On-screen display of a mission (IMGUI placeholder): ship status for everyone, the three slots for the
+    /// On-screen display of a mission (IMGUI placeholder): ship status for everyone, the slots for the
     /// pilot, the recipe list for engineers.
     /// </summary>
     internal sealed class MissionHud
@@ -25,11 +25,11 @@ namespace Kadenz.Pilot
         private static readonly Color s_progress = new Color(0.75f, 0.60f, 0.35f);
         private static readonly Color s_fizzled = new Color(1f, 0.5f, 0.4f);
 
-        private readonly uint[] _lit = new uint[Loadout.SlotCount];
-        private readonly float[] _litUntil = new float[Loadout.SlotCount];
-        private readonly float[] _fizzledUntil = new float[Loadout.SlotCount];
-        private readonly string[] _describedTokens = new string[Loadout.SlotCount];
-        private readonly string[] _descriptions = new string[Loadout.SlotCount];
+        private readonly uint[] _lit = new uint[Loadout.MaxSlots];
+        private readonly float[] _litUntil = new float[Loadout.MaxSlots];
+        private readonly float[] _fizzledUntil = new float[Loadout.MaxSlots];
+        private readonly string[] _describedTokens = new string[Loadout.MaxSlots];
+        private readonly string[] _descriptions = new string[Loadout.MaxSlots];
         private readonly List<Activation> _matches = new List<Activation>();
         private GUIStyle _left;
         private GUIStyle _center;
@@ -96,9 +96,11 @@ namespace Kadenz.Pilot
             const float panelWidth = 300f;
             const float panelHeight = 92f;
             const float gap = 14f;
-            var x = (width - (panelWidth * Loadout.SlotCount + gap * (Loadout.SlotCount - 1))) * 0.5f;
+            var count = 0;
+            while (count < Loadout.MaxSlots && sim.TokensOf(count).Length > 0) count++;
+            var x = (width - (panelWidth * count + gap * (count - 1))) * 0.5f;
             var y = ReferenceHeight - panelHeight - 10f;
-            for (var slot = 0; slot < Loadout.SlotCount; slot++, x += panelWidth + gap)
+            for (var slot = 0; slot < count; slot++, x += panelWidth + gap)
             {
                 var tokens = sim.TokensOf(slot);
                 TokenChips.Fill(new Rect(x, y, panelWidth, panelHeight), s_panel, 8f);
@@ -123,13 +125,14 @@ namespace Kadenz.Pilot
         {
             const float rowHeight = 24f;
             const float panelWidth = 262f;
+            const float top = 8f;
             var x = width - panelWidth - 8f;
             var height = library.Abilities.Length * rowHeight + 34f;
-            TokenChips.Fill(new Rect(x, 8f, panelWidth, height), s_panel, 8f);
-            GUI.Label(new Rect(x + 10f, 10f, panelWidth, 24f), "Recipes (overlap them!)", _left);
+            TokenChips.Fill(new Rect(x, top, panelWidth, height), s_panel, 8f);
+            GUI.Label(new Rect(x + 10f, top + 2f, panelWidth, 24f), "Recipes (overlap them!)", _left);
             for (var i = 0; i < library.Abilities.Length; i++)
             {
-                var y = 36f + i * rowHeight;
+                var y = top + 28f + i * rowHeight;
                 TokenChips.Draw(library, library.Abilities[i].Sequence, x + 8f, y, 17f);
                 GUI.Label(new Rect(x + 128f, y - 4f, panelWidth - 128f, 24f), library.Abilities[i].Name, _left);
             }

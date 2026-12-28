@@ -10,38 +10,49 @@ using UnityEngine;
 
 namespace Kadenz.Net
 {
-    /// <summary>The ship's slots as replicated by the host.</summary>
+    /// <summary>
+    /// The ship's slots as replicated by the host. A sequence is as long as its slot has sockets; it is empty
+    /// for a slot that is out of order.
+    /// </summary>
     public struct LoadoutState : INetworkSerializable, IEquatable<LoadoutState>
     {
         public TriggerKind Trigger0;
         public TriggerKind Trigger1;
         public TriggerKind Trigger2;
+        public TriggerKind Trigger3;
         public FixedString32Bytes Tokens0;
         public FixedString32Bytes Tokens1;
         public FixedString32Bytes Tokens2;
+        public FixedString32Bytes Tokens3;
 
         public static LoadoutState From(Loadout loadout) => new LoadoutState
         {
-            Trigger0 = loadout.TriggerOf(0), Trigger1 = loadout.TriggerOf(1), Trigger2 = loadout.TriggerOf(2),
-            Tokens0 = loadout.TokensOf(0), Tokens1 = loadout.TokensOf(1), Tokens2 = loadout.TokensOf(2),
+            Trigger0 = TriggerOf(loadout, 0), Trigger1 = TriggerOf(loadout, 1), Trigger2 = TriggerOf(loadout, 2), Trigger3 = TriggerOf(loadout, 3),
+            Tokens0 = TokensOf(loadout, 0), Tokens1 = TokensOf(loadout, 1), Tokens2 = TokensOf(loadout, 2), Tokens3 = TokensOf(loadout, 3),
         };
+
+        private static TriggerKind TriggerOf(Loadout loadout, int slot) => slot < loadout.SlotCount ? loadout.TriggerOf(slot) : default;
+
+        private static string TokensOf(Loadout loadout, int slot) => slot < loadout.SlotCount ? loadout.TokensOf(slot) : "";
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref Trigger0);
             serializer.SerializeValue(ref Trigger1);
             serializer.SerializeValue(ref Trigger2);
+            serializer.SerializeValue(ref Trigger3);
             serializer.SerializeValue(ref Tokens0);
             serializer.SerializeValue(ref Tokens1);
             serializer.SerializeValue(ref Tokens2);
+            serializer.SerializeValue(ref Tokens3);
         }
 
         public bool Equals(LoadoutState other) =>
-            Trigger0 == other.Trigger0 && Trigger1 == other.Trigger1 && Trigger2 == other.Trigger2
-            && Tokens0.Equals(other.Tokens0) && Tokens1.Equals(other.Tokens1) && Tokens2.Equals(other.Tokens2);
+            Trigger0 == other.Trigger0 && Trigger1 == other.Trigger1 && Trigger2 == other.Trigger2 && Trigger3 == other.Trigger3
+            && Tokens0.Equals(other.Tokens0) && Tokens1.Equals(other.Tokens1) && Tokens2.Equals(other.Tokens2) && Tokens3.Equals(other.Tokens3);
 
         public override bool Equals(object obj) => obj is LoadoutState other && Equals(other);
-        public override int GetHashCode() => Tokens0.GetHashCode() ^ Tokens1.GetHashCode() ^ Tokens2.GetHashCode();
+        public override int GetHashCode() => Tokens0.GetHashCode() ^ Tokens1.GetHashCode() ^ Tokens2.GetHashCode() ^ Tokens3.GetHashCode();
     }
 
     /// <summary>What a mission is made of; everyone builds the same ground from the seed.</summary>
@@ -82,8 +93,8 @@ namespace Kadenz.Net
         private readonly NetworkVariable<PilotStatus> _status = new NetworkVariable<PilotStatus>();
 
         // Unpacked copy of the replicated loadout, so nobody converts strings every frame.
-        private readonly string[] _tokens = { "", "", "" };
-        private readonly TriggerKind[] _triggers = new TriggerKind[Loadout.SlotCount];
+        private readonly string[] _tokens = { "", "", "", "" };
+        private readonly TriggerKind[] _triggers = new TriggerKind[Loadout.MaxSlots];
 
         // Host only.
         private Loadout _loadout;
@@ -100,8 +111,11 @@ namespace Kadenz.Net
         public MissionTuning Tuning => _tuning;
         public MissionInfo Info => _info.Value;
         public PilotStatus Status => _status.Value;
+        /// <summary>One character per socket; empty for a slot that is out of order.</summary>
         public string TokensOf(int slot) => _tokens[slot];
         public TriggerKind TriggerOf(int slot) => _triggers[slot];
+        /// <summary>The loadout arrives with the mission info, or a moment after it.</summary>
+        public bool HasLoadout => _tokens[0].Length > 0;
 
         private CrewSession Session => CrewSession.For(NetworkManager);
 
@@ -120,20 +134,18 @@ namespace Kadenz.Net
             _triggers[0] = state.Trigger0;
             _triggers[1] = state.Trigger1;
             _triggers[2] = state.Trigger2;
+            _triggers[3] = state.Trigger3;
             _tokens[0] = state.Tokens0.ToString();
             _tokens[1] = state.Tokens1.ToString();
             _tokens[2] = state.Tokens2.ToString();
+            _tokens[3] = state.Tokens3.ToString();
         }
 
         private void Update()
         {
             var deck = EngineeringDeck.Active;
-            if (!IsSpawned || deck == null || !_info.Value.Running) return;
-            for (var slot = 0; slot < Loadout.SlotCount; slot++)
-            {
-                // The loadout arrives with the mission info, or a moment after it.
-                if (_tokens[slot].Length == Loadout.SocketCount) deck.Show(slot, _triggers[slot], _tokens[slot]);
-            }
+            if (!IsSpawned || deck == null || !_info.Value.Running || !HasLoadout) return;
+            for (var slot = 0; slot < Loadout.MaxSlots; slot++) deck.Show(slot, _triggers[slot], _tokens[slot]);
         }
 
         // ---------- host: mission and loadout ----------
@@ -195,7 +207,7 @@ namespace Kadenz.Net
         [Rpc(SendTo.Server)]
         private void ReportFiredRpc(byte slot, FixedString32Bytes tokens, uint fizzledMask, RpcParams rpcParams = default)
         {
-            if (IsPilot(rpcParams) && slot < Loadout.SlotCount && tokens.Length <= Loadout.SocketCount) FiredRpc(slot, tokens, fizzledMask);
+            if (IsPilot(rpcParams) && slot < Loadout.MaxSlots && tokens.Length <= _tokens[slot].Length) FiredRpc(slot, tokens, fizzledMask);
         }
 
         [Rpc(SendTo.Server)]

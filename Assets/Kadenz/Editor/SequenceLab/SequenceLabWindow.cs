@@ -71,8 +71,8 @@ namespace Kadenz.Editor
             EditorGUILayout.LabelField("Activations", $"{matches.Count} from {tokens} tokens" + (tokens > 0 ? $" ({(float)matches.Count / tokens:0.00} per token)" : ""));
             EditorGUILayout.LabelField("Energy cost", energy.ToString());
             EditorGUILayout.LabelField("Cooldown", $"{cooldown:0.00} s");
-            if (_master.Length > Loadout.SocketCount)
-                EditorGUILayout.HelpBox($"Longer than a rack on the ship ({Loadout.SocketCount} sockets).", MessageType.Info);
+            if (_master.Length > Loadout.MaxSockets)
+                EditorGUILayout.HelpBox($"Longer than the largest niche on the ship ({Loadout.MaxSockets} sockets).", MessageType.Info);
             foreach (var symbol in _master.Where(c => c != TokenDefinition.Empty && !library.IsToken(c)).Distinct())
                 EditorGUILayout.HelpBox($"'{symbol}' is not a token.", MessageType.Warning);
 

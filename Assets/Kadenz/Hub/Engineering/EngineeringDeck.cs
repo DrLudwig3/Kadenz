@@ -7,8 +7,9 @@ using UnityEngine;
 namespace Kadenz.Hub
 {
     /// <summary>
-    /// The racks of the engineering deck: shows the loadout the network layer hands in and lights up the
-    /// tokens that fired. <see cref="Active"/> is set while the mission scene is loaded.
+    /// The gondolas of the ship, one per slot: shows the loadout the network layer hands in and lights up the
+    /// tokens that fired. The length of a sequence is the size of the niche; the gondola
+    /// of a slot without sockets is out of order. <see cref="Active"/> is set while the mission scene is loaded.
     /// </summary>
     public sealed class EngineeringDeck : MonoBehaviour
     {
@@ -20,9 +21,17 @@ namespace Kadenz.Hub
         [SerializeField] private TokenSocket[] _sockets;
         [Tooltip("One sign per slot.")]
         [SerializeField] private TextMesh[] _signs;
+        [Tooltip("One trigger lever per slot.")]
+        [SerializeField] private GameObject[] _levers;
+        [Tooltip("One per slot: what a gondola looks like while it is out of order.")]
+        [SerializeField] private GameObject[] _damage;
+        [Tooltip("One per slot: shown for a moment when the gun fires.")]
+        [SerializeField] private GameObject[] _muzzleFlashes;
+        [SerializeField, Min(0f)] private float _muzzleFlashTime = 0.12f;
 
-        private readonly string[] _shown = new string[Loadout.SlotCount];
-        private readonly TriggerKind[] _shownTriggers = new TriggerKind[Loadout.SlotCount];
+        private readonly string[] _shown = new string[Loadout.MaxSlots];
+        private readonly TriggerKind[] _shownTriggers = new TriggerKind[Loadout.MaxSlots];
+        private readonly float[] _flashLeft = new float[Loadout.MaxSlots];
         private readonly List<Activation> _matches = new List<Activation>();
 
         public static EngineeringDeck Active { get; private set; }
@@ -34,18 +43,37 @@ namespace Kadenz.Hub
             if (Active == this) Active = null;
         }
 
-        public TokenSocket SocketAt(int slot, int socket) => _sockets[slot * Loadout.SocketCount + socket];
+        private void Update()
+        {
+            for (var slot = 0; slot < _flashLeft.Length; slot++)
+            {
+                _flashLeft[slot] -= Time.deltaTime;
+                var shown = _flashLeft[slot] > 0f;
+                if (_muzzleFlashes[slot].activeSelf != shown) _muzzleFlashes[slot].SetActive(shown);
+            }
+        }
+
+        public TokenSocket SocketAt(int slot, int socket) => _sockets[slot * Loadout.MaxSockets + socket];
 
         public void Show(int slot, TriggerKind trigger, string tokens)
         {
             if (_shown[slot] == tokens && _shownTriggers[slot] == trigger) return;
             _shown[slot] = tokens;
             _shownTriggers[slot] = trigger;
-            for (var i = 0; i < Loadout.SocketCount; i++) SocketAt(slot, i).Show(tokens[i], _tuning.Library.ColorOf(tokens[i]));
-            _signs[slot].text = $"{_tuning.Pilot.TriggerFor(trigger).Name}: {AbilitySummary.Describe(_tuning.Library.Library, tokens)}";
+            var works = tokens.Length > 0;
+            _levers[slot].SetActive(works);
+            _damage[slot].SetActive(!works);
+            for (var i = 0; i < Loadout.MaxSockets; i++)
+            {
+                var socket = SocketAt(slot, i);
+                socket.SetOpen(i < tokens.Length);
+                if (i < tokens.Length) socket.Show(tokens[i], _tuning.Library.ColorOf(tokens[i]));
+            }
+            if (!works) _signs[slot].text = "Out of order";
+            else _signs[slot].text = $"{_tuning.Pilot.TriggerFor(trigger).Name}\n{AbilitySummary.Describe(_tuning.Library.Library, tokens)}";
         }
 
-        /// <summary>The slot went off with <paramref name="tokens"/> (the rack may have changed since).</summary>
+        /// <summary>The slot went off with <paramref name="tokens"/> (the niche may have changed since).</summary>
         public void ShowFired(int slot, string tokens, uint fizzledMask)
         {
             SequenceMatcher.FindAll(_tuning.Library.Library, tokens, _matches);
@@ -56,6 +84,7 @@ namespace Kadenz.Hub
                 {
                     var fizzled = (fizzledMask & (1u << i)) != 0;
                     if (fizzled != (pass == 0)) continue;
+                    if (!fizzled) _flashLeft[slot] = _muzzleFlashTime;
                     for (var at = _matches[i].Start; at < _matches[i].End; at++) SocketAt(slot, at).Face.Flash(fizzled ? s_fizzled : s_fired);
                 }
             }

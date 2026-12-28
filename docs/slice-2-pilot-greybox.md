@@ -91,8 +91,8 @@ Upgrades must be known before the shots leave, so the resolver first collects al
 
 The owner's goal was extended while implementing: the engineer gets a **walkable deck** instead of a debug panel.
 
-- **Engineering deck:** two platforms, three bridges over the moving ground, one rack per slot, crates with tokens, a trigger lever per rack. Tokens are carried, thrown and caught like cans. All players except the pilot are there.
-- **Token loss:** hits throw tokens out of the racks (planned for slice 3).
+- **Engineering deck** (redesigned 2026-12-28 from the owner's sketch, replacing three parallel bridges): a hull-shaped main deck with a deckhouse and crates, and four gun gondolas, one per slot, with a trigger lever each. The fourth is out of order until an upgrade exists. Tokens are carried, thrown and caught like cans. All players except the pilot are there.
+- **Token loss:** hits throw tokens out of the guns (planned for slice 3).
 - **No loadout presets.** Endless energy and invincibility are in the Cheat Console on the pilot's machine.
 - **No revision number:** the activation report carries the sequence itself.
 - **Starting loadout:** left click `LAL` instead of `RALAL`, so the engineer has something to improve.

@@ -220,6 +220,17 @@ The design export from the separate planning conversation (concept, implementati
 
 **Tested with** a delay of 75 ms each way (small UDP proxy between Editor and build; NGO's `DebugSimulator` no longer does anything).
 
+## 28.12.2026 — Engineers' ship layout
+
+| Decision | Reason |
+|---|---|
+| **Main ship with four gondolas** instead of three parallel bridges (owner's sketch) | One gondola = one trigger slot; the ship can grow visibly |
+| The main hull is **much larger than the gondolas**; the camera follows the engineer and never shows the whole ship; the deckhouse could be entered later | Owner's request |
+| **Throwing across the gap must pay off:** crates in the middle, bridges at the far ends of the gondolas, tokens stop where they land | Owner's request |
+| Rear gondolas hang **lower**, so no gun blocks another | Owner's idea of using height; higher is out of throwing range |
+| **All four gondolas exist from the start, one is out of order;** a new slot = repairing it | A missing gondola always looked broken, so it now is |
+| Gondolas are **guns, not engines;** the niche is the loading chamber, tokens are ammunition; narrow iron catwalk without railing | Owner: function was unclear, and they felt too big |
+
 ## Lessons learned (technical)
 
 - **Unity primitives:** the cylinder primitive's collider is a capsule; use flat convex colliders for anything players can run into.
@@ -227,6 +238,7 @@ The design export from the separate planning conversation (concept, implementati
 - **Small props vs. character controllers:** anything lower than the step height gets climbed; put such props on a layer that ignores players and push them by script.
 - **Host-decided contact with lag:** the host sees clients slightly late. Dash hits on stools pause one round trip on a client; throws need the client's facing; catches may need lag compensation online.
 - **Float precision:** the damped flight formula cancels badly in float for small damping; `ThrowArc` computes in double.
+- **NGO tests share one physics scene:** client copies of a loose item push the host's item around. Switch their colliders off every frame when a test measures where something lands.
 - **Testing:** PlayMode tests over the bridge must run asynchronously (`--async-tests` + `test status`); NGO tests in one process need per-`NetworkManager` registries; a "start from Boot" play hook must not redirect the test runner.
 - **Editor bridge:** a modal dialog blocks every command (check `editor status`); the bridge needs `unity` CLI ≥ 1.1.0; never recompile or rebuild while the user is playing; builds can clear `preloadedAssets` in `ProjectSettings.asset` (revert, don't commit).
 - **Shell:** large C# edits go through script files, not shell heredocs (quoting breaks).

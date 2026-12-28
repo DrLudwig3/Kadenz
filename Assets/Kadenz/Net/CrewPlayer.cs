@@ -72,6 +72,19 @@ namespace Kadenz.Net
         /// <summary>Every spawned crew member of the running session (the game has one network manager).</summary>
         public static IReadOnlyList<CrewPlayer> All => AllFor(NetworkManager.Singleton);
 
+        /// <summary>This machine's own crew member, or null.</summary>
+        public static CrewPlayer Local
+        {
+            get
+            {
+                foreach (var player in All)
+                {
+                    if (player.IsOwner) return player;
+                }
+                return null;
+            }
+        }
+
         public static IReadOnlyList<CrewPlayer> AllFor(NetworkManager networkManager) =>
             networkManager != null && s_byManager.TryGetValue(networkManager, out var list) ? list : s_none;
 

@@ -87,7 +87,7 @@ namespace Kadenz.Tests.PlayMode
             AssertOnTimeout("mission did not launch");
             _session.OnMissionSceneLoaded();
             yield return WaitForConditionOrTimeOut(() => m_NetworkManagers.All(nm =>
-                CrewSession.For(nm).InMission && LinkOf(nm).Info.Running && LinkOf(nm).TokensOf(0).Length == Loadout.SocketCount));
+                CrewSession.For(nm).InMission && LinkOf(nm).Info.Running && LinkOf(nm).HasLoadout));
             AssertOnTimeout("mission did not start everywhere");
         }
 
@@ -128,7 +128,7 @@ namespace Kadenz.Tests.PlayMode
             Assert.That(builder.IsCarrying, Is.False);
             yield return Use(builder, "crate_L");
             yield return Use(builder, "socket_0_4");
-            yield return WaitForTokens(0, "LALAL...");
+            yield return WaitForTokens(0, "LALAL.");
 
             var seen = new Dictionary<NetworkManager, string>();
             foreach (var nm in m_NetworkManagers) LinkOf(nm).Fired += (slot, tokens, fizzled) => seen[nm] = $"{slot} {tokens} {fizzled}";
@@ -139,7 +139,7 @@ namespace Kadenz.Tests.PlayMode
 
             yield return WaitForConditionOrTimeOut(() => seen.Count == 3);
             AssertOnTimeout("not everyone saw the slot fire");
-            Assert.That(seen.Values, Is.All.EqualTo("0 LALAL... 0"));
+            Assert.That(seen.Values, Is.All.EqualTo("0 LALAL. 0"));
 
             for (var i = 0; i < 20; i++) runner.Tick(0.05f, default);
             yield return WaitForConditionOrTimeOut(() => m_NetworkManagers.All(nm => LinkOf(nm).Status.Scroll > 3f));
@@ -154,18 +154,106 @@ namespace Kadenz.Tests.PlayMode
 
             yield return Use(builder, "crate_S");
             yield return Use(builder, "socket_0_1");
-            yield return WaitForTokens(0, "LSL.....");
+            yield return WaitForTokens(0, "LSL...");
             Assert.That(builder.CarriedToken, Is.EqualTo('A'), "the replaced token ends up in the hand");
             yield return Use(builder, "crate_S");
             Assert.That(builder.IsCarrying, Is.False, "a crate takes any token back");
             yield return Use(builder, "socket_0_0");
-            yield return WaitForTokens(0, ".SL.....");
+            yield return WaitForTokens(0, ".SL...");
             Assert.That(builder.CarriedToken, Is.EqualTo('L'));
             Assert.That(_session.LiveTokens, Is.EqualTo(1));
 
             yield return Use(builder, "switch_0");
             yield return WaitForConditionOrTimeOut(() => m_NetworkManagers.All(nm => LinkOf(nm).TriggerOf(0) == TriggerKind.Special));
             AssertOnTimeout("the new trigger did not arrive everywhere");
+        }
+
+        [UnityTest]
+        public IEnumerator StartShip_FourthGondolaIsOutOfOrder_AndEveryPlaceToStandHasAFloor()
+        {
+            yield return StartMission(m_ServerNetworkManager, m_ClientNetworkManagers[0]);
+            yield return null;
+            var room = CrewRoom.Active;
+            Assert.That(room.TryGetInteractable("socket_0_5", out var open) && open.isActiveAndEnabled, Is.True);
+            Assert.That(room.TryGetInteractable("socket_0_6", out var closed) && !closed.isActiveAndEnabled, Is.True);
+            Assert.That(room.TryGetInteractable("switch_3", out var missing) && !missing.isActiveAndEnabled, Is.True);
+            Assert.That(closed.IsInRange(closed.AnchorPosition, 1f), Is.False);
+            Physics.SyncTransforms();
+            foreach (var place in Object.FindObjectsByType<Interactable>()) AssertFloor(place.AnchorPosition, place.InteractionId);
+            for (var i = 0; i < room.SpawnPointCount; i++) AssertFloor(room.SpawnPoint(i).position, $"spawn {i}");
+            AssertFloor(room.RespawnPosition(0), "respawn");
+        }
+
+        /// <summary>The point of the layout: a token thrown across the gap saves the walk over the bridge.</summary>
+        [UnityTest]
+        public IEnumerator TokenThrownFromTheMainDeck_StaysOnTheGondola([Values(0, 1, 2)] int slot, [Values(0, 5)] int socket)
+        {
+            yield return StartMission(m_ServerNetworkManager, m_ClientNetworkManagers[0]);
+            var thrower = HostCopyOf(m_ClientNetworkManagers[0]);
+            Assert.That(CrewRoom.Active.TryGetInteractable($"socket_{slot}_{socket}", out var target), Is.True);
+            yield return Use(thrower, slot == 1 ? "crate_X" : "crate_A");
+            var side = Mathf.Sign(target.AnchorPosition.x);
+            // At the railing, up to 3 m from the middle of the ship: about 5 m away. Longer throws fall short.
+            var spot = new Vector3(side * 4.6f, 0f, Mathf.Clamp(target.AnchorPosition.z, -3f, 3f));
+            thrower.SendTeleport(spot, 0f);
+            yield return WaitForConditionOrTimeOut(() => (thrower.transform.position - spot).magnitude < 0.3f);
+            AssertOnTimeout("the thrower is not at the railing");
+            var hand = thrower.transform.position + Vector3.up * (thrower.HoldPoint.position.y - thrower.transform.position.y);
+            var token = m_ServerNetworkManager.SpawnManager.SpawnedObjectsList.First(o => o.TryGetComponent(out CrewToken _)).transform;
+            _session.HandleThrow(thrower, hand, target.AnchorPosition - spot);
+            for (var end = Time.time + 2.5f; Time.time < end;)
+            {
+                // All instances share one physics scene here: the clients' copies would push the host's token
+                // around. Every frame, because releasing an item switches its collider on again.
+                foreach (var nm in m_ClientNetworkManagers)
+                {
+                    foreach (var copy in nm.SpawnManager.SpawnedObjectsList.Where(o => o.TryGetComponent(out CrewToken _)))
+                        foreach (var part in copy.GetComponentsInChildren<Collider>()) part.enabled = false;
+                }
+                yield return null;
+            }
+            Assert.That(token != null, Is.True, "the token fell off the ship");
+            Assert.That(token.position.y, Is.GreaterThan(target.AnchorPosition.y - 0.1f));
+            Assert.That(side * token.position.x, Is.GreaterThan(7.6f), $"it did not get across: {token.position}");
+            Assert.That(CrewRoom.Active.FindNearestInteractable(token.position, 2.5f, new HandContent(true, 'A')).InteractionId, Does.StartWith($"socket_{slot}_"), $"it came to rest at {token.position}");
+        }
+
+        private static void AssertFloor(Vector3 position, string what)
+        {
+            Assert.That(Physics.Raycast(position + Vector3.up * 0.3f, Vector3.down, out var hit, 0.5f), Is.True, $"no floor at {what}");
+            Assert.That(hit.point.y, Is.EqualTo(position.y).Within(0.03f), what);
+        }
+
+        [UnityTest]
+        public IEnumerator UpgradedShip_RepairedGondolaAndLargerNiche_WorkOverTheNetwork()
+        {
+            var config = LinkOf(m_ServerNetworkManager).Tuning.Pilot;
+            var original = config.StartLoadout;
+            config.StartLoadout = new[]
+            {
+                new SlotConfig { Trigger = TriggerKind.Primary, Tokens = "LAL", Sockets = 8 }, original[1], original[2],
+                new SlotConfig { Trigger = TriggerKind.Special, Tokens = "LA" },
+            };
+            try
+            {
+                yield return StartMission(m_ClientNetworkManagers[0], m_ClientNetworkManagers[1]);
+                yield return null;
+                var builder = HostCopyOf(m_ClientNetworkManagers[1]);
+                yield return Use(builder, "crate_L");
+                yield return Use(builder, "socket_3_2");
+                yield return WaitForTokens(3, "LAL...");
+                yield return Use(builder, "crate_A");
+                yield return Use(builder, "socket_0_7");
+                yield return WaitForTokens(0, "LAL....A");
+
+                var runner = new PilotRunner(LinkOf(m_ClientNetworkManagers[0]));
+                runner.Tick(0.02f, new PilotInput { Special = true });
+                Assert.That(runner.Sim.Shots.Count, Is.EqualTo(1), "the fourth slot fires");
+            }
+            finally
+            {
+                config.StartLoadout = original;
+            }
         }
 
         [UnityTest]

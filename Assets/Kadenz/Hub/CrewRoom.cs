@@ -23,6 +23,9 @@ namespace Kadenz.Hub
         [Tooltip("Half size (m) of the area around this object players can be in; far outside counts as fallen out.")]
         [SerializeField] private Vector2 _playHalfExtents = new Vector2(8f, 8f);
 
+        [Tooltip("Height of the lowest place to stand; falling out is measured from here.")]
+        [SerializeField] private float _lowestFloor;
+
         public static CrewRoom Active { get; private set; }
 
         public IReadOnlyList<RoleZone> Zones => _zones;
@@ -54,12 +57,12 @@ namespace Kadenz.Hub
 
         /// <summary>
         /// True when <paramref name="position"/> has fallen out: more than <paramref name="fallDepth"/> below the
-        /// floor (e.g. off the balcony) or far outside the room.
+        /// lowest floor (e.g. off the balcony) or far outside the room.
         /// </summary>
         public bool HasFallenOut(Vector3 position, float fallDepth)
         {
             var local = position - transform.position;
-            return local.y < -fallDepth
+            return local.y < _lowestFloor - fallDepth
                 || Mathf.Abs(local.x) > _playHalfExtents.x
                 || Mathf.Abs(local.z) > _playHalfExtents.y;
         }

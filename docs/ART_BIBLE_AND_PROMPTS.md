@@ -1,4 +1,4 @@
-# Kadenz — Art Direction & Prompt Kit (v0.2)
+# Kadenz — Art Direction & Prompt Kit (v0.3)
 
 *For image-generation mockups first, 3D asset generation/modelling later. First target: the **crew room** (hub/lobby) and the **crew characters** (humans). Copy the blocks marked PROMPT as-is; swap the bracketed parts.*
 
@@ -19,7 +19,29 @@ A Victorian-era, steam-powered airship (zeppelin) drifting through the clouds at
 
 ### Ship silhouette
 
-The ship hangs from **several big balloons that are usually larger than the gondola underneath**. Seen from above (the pilot's view), the balloons cover most of the gondola and **define the ship's silhouette**. Number, size, shape and arrangement of the balloons are therefore the main way to make a ship recognisable; balloon colour and pattern come second. Gondola parts such as propellers, fins or a bow may stick out at the edges to show the direction of flight.
+The ship hangs from **several big balloons that are usually larger than the gondola underneath**. Seen from above (the pilot's view), the balloons cover most of the gondola and **define the ship's silhouette**. Number, size, shape and arrangement of the balloons are therefore the main way to make a ship recognisable; balloon colour and pattern come second. Gondola parts such as fins or a bow may stick out at the edges to show the direction of flight.
+
+"Larger than the gondola" means the **main hull** only. The **four gun gondolas hang outside the balloons**, two per side, joined by thin catwalks. They stay visible from above, belong to the silhouette and point forward. So the balloon cluster has to be long and narrow enough to leave the guns free: side-by-side rows, rings and very wide clusters no longer fit.
+
+### Ship layout and design language (since 28.12.2026)
+
+Built as a greybox in `Mission_Airship`; engineers see it from about 55°, pilots from straight above.
+
+| Part | What it is | How it should read |
+|---|---|---|
+| **Main hull** | Ship-shaped deck, about 10 × 25 m, with a deckhouse (4.4 × 9 m, may become enterable) and a round stern deck | Home: warm wood, railings, lit windows, lived-in. Clearly the biggest thing |
+| **Gun gondolas** (4) | One big cannon each, about 1.2 m thick and 6.5 m long. The front pair is level with the deck, the rear pair hangs 1.2 m lower, fires below it and has a net behind the chamber that stops thrown tokens | **Weapon, not engine:** barrel tapering to the front, hoops, muzzle ring, breech with a knob at the back. No propellers, fins, exhausts or spinning parts |
+| **Catwalks and bridges** | Narrow iron grating, no railing, only a low toe board | Maintenance access, slightly scary. Never a balcony: no wood, no decoration |
+| **Loading chamber** | Niche cut into the side of the gun, 6 to 8 sockets in a row | Tokens are the **ammunition**. The largest opening on the gun, visible from above |
+| **Upgrades** | Longer niche: one more segment cut out of the gun. New slot: a broken gun gets repaired | Upgrade = repaired or opened, visible on the ship itself |
+| **Out of order** | The gun is complete but scorched, with planks nailed over the niche | "Closed for repairs", comic rather than ruined |
+
+Consequences:
+
+- **Two material families:** wood and cream = where the crew lives; dark iron with brass hoops = guns and maintenance. The dark guns are also the calmest background for the coloured tokens (pillar 4), so keep saturated colours off them.
+- **Propulsion must look different from the guns.** If propellers are shown, put them at the stern of the main hull, never on or next to a gun.
+- **Balloons are not visible to engineers:** they would hang between camera and crew. Only a few ropes at the bow go up out of the picture. The pilot's ship model and the deck are separate assets that must share silhouette, guns and colours.
+- **Style hints that change:** a warship is not the goal. Guns stay chunky and toy-like, closer to a circus cannon than to artillery.
 
 ## 3. Crew Room Description
 
@@ -55,16 +77,16 @@ For environment prompts also add `people, characters`.
 ### 4.3 Style reference sheet (generate first, approve before anything else)
 
 > PROMPT — STYLE SHEET
-> Game art style sheet for a Victorian steampunk airship, flat layout on a neutral cream background: a row of material swatches (polished brass, verdigris copper, riveted iron, mahogany wood, leather, cream canvas), a colour palette strip of 8 colours, and six sample props (teapot, brass gauge, wooden crate, pipe elbow, gas lamp, leather armchair) shown in the same style. On every style sheet, add an image of an airship carried by a cluster of several big balloons, together clearly larger than the small gondola hanging underneath, seen from a high three-quarter angle, plus a small straight top-down view of the same ship where the balloons define the silhouette, a glimpse into an interior room (with chairs, tea etc.) and a glimpse into a machine room (with pipes, gauges, valves etc.), all in the same style. [STYLE BLOCK]
+> Game art style sheet for a Victorian steampunk airship, flat layout on a neutral cream background: a row of material swatches (polished brass, verdigris copper, riveted iron, mahogany wood, leather, cream canvas), a colour palette strip of 8 colours, and six sample props (teapot, brass gauge, wooden crate, pipe elbow, gas lamp, leather armchair) shown in the same style. On every style sheet, add an image of an airship carried by a cluster of several big balloons, together clearly larger than the ship-shaped hull hanging underneath, with two big toy-like cannons on thin catwalks on each side, seen from a high three-quarter angle, plus a small straight top-down view of the same ship where the balloons and the four forward-pointing cannons define the silhouette, a glimpse into an interior room (with chairs, tea etc.) and a glimpse into a machine room (with pipes, gauges, valves etc.), all in the same style. [STYLE BLOCK]
 
 #### Look exploration (use while the look is still open)
 
 Low-poly rendering stays fixed. What varies is **colour scheme, condition, materials and composition**. The STYLE BLOCK already fixes most of these, so leave it out here and replace `[LOOK]` with one of the looks below. One look per image, a fresh chat/session each time, no reference images. Once a look wins, rewrite the STYLE BLOCK (4.1) to match it.
 
 > PROMPT — STYLE SHEET (EXPLORATION)
-> Game art style sheet for a playful co-op party game set on a Victorian steampunk airship. Stylised hand-painted low-poly 3D, chunky toy-like proportions, clean readable silhouettes. [LOOK] Apply these colours, materials and this condition strictly to everything on the sheet, and do not fall back to generic brown-and-brass steampunk. The sheet shows: an airship carried by a cluster of several big balloons, together clearly larger than the small gondola hanging underneath, seen from a high three-quarter angle, plus a small straight top-down view of the same ship where the balloons define the silhouette; a glimpse into an interior room (with chairs, tea etc.), a glimpse into a machine room (with pipes, gauges, valves etc.), a row of swatches of the main materials, a colour palette strip of 8 colours, and six sample props (teapot, gauge, crate, pipe elbow, lamp, armchair). No text, no characters.
+> Game art style sheet for a playful co-op party game set on a Victorian steampunk airship. Stylised hand-painted low-poly 3D, chunky toy-like proportions, clean readable silhouettes. [LOOK] Apply these colours, materials and this condition strictly to everything on the sheet, and do not fall back to generic brown-and-brass steampunk. The sheet shows: an airship carried by a cluster of several big balloons, together clearly larger than the ship-shaped hull hanging underneath, with two big toy-like cannons on thin catwalks on each side, seen from a high three-quarter angle, plus a small straight top-down view of the same ship where the balloons and the four forward-pointing cannons define the silhouette; a glimpse into an interior room (with chairs, tea etc.), a glimpse into a machine room (with pipes, gauges, valves etc.), a row of swatches of the main materials, a colour palette strip of 8 colours, and six sample props (teapot, gauge, crate, pipe elbow, lamp, armchair). No text, no characters.
 
-**Complete looks**
+**Complete looks** (written before the gun gondolas; for looks 1, 4 and 8 the slim hull fits directly, for 2, 3, 5, 6 and 7 the balloon cluster must become narrower, so the guns stay visible)
 
 1. **Grand liner:** `Colours: ivory, deep navy and gold. Condition: brand new, spotless and mirror-polished. Materials: white enamel panels, polished brass, dark lacquered wood, navy velvet. Composition: three long sleek balloons side by side over a slim gondola, symmetrical rooms, few large elements, lots of free space. Light: bright clear morning.`
 2. **Patched-up tramp ship:** `Colours: faded brick red, mustard, oatmeal and rust. Condition: heavily used and lovingly repaired, with dents, mismatched patches and chipped paint. Materials: painted tin sheet, rough pine planks, patched sailcloth, rope. Composition: five mismatched balloons of different sizes in a lopsided cluster over a stubby gondola with bolted-on extensions, crowded asymmetrical rooms. Light: hazy late afternoon.`
@@ -92,7 +114,7 @@ Bold colours are fine while exploring. Before locking a look, check that gamepla
 #### Ship silhouette sheet (independent of the look)
 
 > PROMPT — SHIP SILHOUETTES
-> Game concept art sheet with eight different Victorian steampunk airships, each seen straight from above (top-down orthographic view), arranged in a grid on a plain light background, bow pointing up. Each ship hangs from several big balloons that are larger than the gondola underneath and cover most of it, so the balloons define the silhouette. Every ship has a clearly different number, size, shape and arrangement of balloons: side by side, in a row, ring, arrow, cross, lopsided cluster. Propellers, fins or the bow of the gondola stick out slightly at the edges. Stylised low-poly, chunky toy-like shapes, simple flat colours, a small solid black silhouette next to each ship. No text, no characters.
+> Game concept art sheet with eight different Victorian steampunk airships, each seen straight from above (top-down orthographic view), arranged in a grid on a plain light background, bow pointing up. Each ship has a long ship-shaped hull that is mostly covered by several big balloons. Outside the balloons, two chunky toy-like cannons hang on each side, connected to the hull by thin catwalks, all four pointing forward and clearly visible; the rear pair sits slightly closer to the hull. Balloons and cannons together define the silhouette. Every ship has a clearly different number, size, shape and arrangement of balloons, always long and narrow enough to leave the cannons free: one long balloon, two in a row, three in a row, a big one with small ones, arrow, staggered pairs, segmented, lopsided. Stylised low-poly, chunky toy-like shapes, simple flat colours, a small solid black silhouette next to each ship. No text, no characters.
 
 ### 4.4 Crew room mockup
 
@@ -148,6 +170,26 @@ Starter props: teacup and saucer, stack of books, top hat, wooden crate, leather
 
 **Animation list for slice 0:** idle, walk/run, dash, bump (stagger and recover), later pick-up, carry, throw. Humanoid rig (Unity Humanoid avatar) so animations can be retargeted.
 
+### 4.9 Airship exterior: engineering deck and guns
+
+Use a screenshot of the greybox as image input (composition reference) if the tool supports it, and the approved style sheet for the look. While the look is open, replace `[STYLE BLOCK]` with a look from 4.3.
+
+> PROMPT — ENGINEERING DECK
+> High three-quarter top-down view (about 55 degrees) of the open deck of a Victorian steampunk airship in flight, game environment concept art, bow pointing up. In the middle a large ship-shaped wooden deck with a pointed bow, brass railings, a long deckhouse with a chimney, a glowing skylight and a door, supply crates along both sides of the house, and a round observation deck at the stern. On each side, separated from the hull by an open gap, two chunky oversized toy-like cannons hang in the air, much smaller than the hull, all pointing forward to the bow. Each cannon is reached only by a narrow iron maintenance catwalk without railing; the rear cannons hang lower than the front ones. In the side of each cannon a long rectangular loading chamber is cut open, with a row of six empty sockets facing the catwalk. One rear cannon is out of order: scorched, with wooden planks nailed over its chamber. No balloons visible, only a few ropes going up out of the picture. Far below, soft fields and small trees. No characters, no readable text. [STYLE BLOCK]
+
+> PROMPT — GUN GONDOLA (CONCEPT SHEET)
+> Game concept art sheet with six different designs for one oversized toy-like steampunk cannon that hangs on the side of an airship, each in the same high three-quarter view on a neutral light background. Every design is clearly a weapon and not an engine: a thick rounded body, a barrel tapering to a wide muzzle ring, metal hoops, a round breech with a knob at the back. In the long side of the body a rectangular loading chamber is cut open, with a row of six square sockets for coloured blocks used as ammunition. A narrow iron grating catwalk without railing runs along the open side. The designs differ in proportions, hoops, breech and mounting. Funny and charming, more circus cannon than artillery. No propellers, no fins, no exhaust pipes, no text, no characters. [STYLE BLOCK]
+
+> PROMPT — GUN STATES
+> Game concept art sheet showing the same oversized toy-like steampunk cannon four times, same size, same high three-quarter view, neutral light background: first out of order, scorched, with wooden planks nailed over the loading chamber; second repaired, with an open loading chamber of six sockets; third upgraded, with the opening cut two segments longer to eight sockets, all filled with coloured blocks; fourth firing, with a bright puffy muzzle flash and a ring of steam. The cannon itself stays identical, only these details change. No text, no characters. [STYLE BLOCK]
+
+> PROMPT — PILOT'S SHIP
+> Straight top-down orthographic view of one Victorian steampunk airship, bow pointing up, small game sprite-like model on a plain background: a long narrow cluster of big balloons covering most of a wooden ship-shaped hull, the pointed bow and the round stern deck sticking out; outside the balloons two chunky cannons on thin catwalks on each side, all pointing forward. Must stay readable at thumbnail size. Also show it as a solid black silhouette. No text, no characters. [STYLE BLOCK]
+
+**Extra negative prompt for the guns:** `propeller, jet engine, turbine, exhaust, rocket, realistic artillery, tank, balcony, railing on the catwalk`
+
+**Check every result:** (1) At thumbnail size, does the gondola read as a gun within a second? (2) Is the hull clearly larger than a gun? (3) Do the token colours stand out in the chamber? (4) Is the opening visible from 55°?
+
 ## 5. 3D Asset Guidelines
 
 | Topic | Guideline |
@@ -159,6 +201,7 @@ Starter props: teacup and saucer, stack of books, top hat, wooden crate, leather
 | Characters | Humanoid rig, A-pose, clean topology around shoulders/elbows/knees, hats and outfits as swappable meshes, a small set of colour-swap materials for the player accent |
 | Formats | FBX or glTF, one file per asset, consistent naming (`SM_Prop_Teacup`, `SM_Kit_Wall_A`, `SK_Crew_Base`, `PF_` for prefabs) |
 | Collision | Simple primitive colliders, not mesh colliders; throwables get small convex colliders |
+| Guns | Built from slices along the barrel axis: one 0.5 m slice per socket in two versions (closed / cut out), plus fixed barrel, breech and hoops, so the chamber can grow by swapping slices. Damage (planks, scorch) and muzzle flash are separate objects |
 | Interaction anchors | Empty child objects named `Anchor_Zone_*`, `Anchor_Interact_*`, `Anchor_Pickup`, etc. |
 | Camera check | Every asset must read at the real game camera (about 55° down, game distance), not just in the generator's preview |
 | Greybox first | Slice 0 uses primitive/ProBuilder shapes and capsule players with final footprints; art replaces them via prefab variants later, so gameplay never waits for art |
@@ -182,4 +225,5 @@ Always feed the approved style sheet or room image back in as a reference image 
 - **Ship identity:** name, emblem, colour scheme for the crew.
 - **Cartoon-outline vs painterly:** current direction is painterly low-poly; confirm after the style sheet.
 - **AI-generated content:** check each tool's licence terms for commercial use, and Steam's current disclosure rules for AI-generated assets before release.
-- **Later scenes (not yet specified):** engineering bridges over clouds with the mirrored ground below; the pilot's top-down sky/terrain field; both need the same style sheet.
+- **Engineering deck:** layout and prompts in section 2 and 4.9. Open: which look the ship gets, and whether the deckhouse can be entered.
+- **Later scenes (not yet specified):** the pilot's top-down sky/terrain field; needs the same style sheet.

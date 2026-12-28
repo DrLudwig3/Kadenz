@@ -6,16 +6,20 @@
 
 | # | Question | Current guess | Where |
 |---|---|---|---|
-| 1 | Should damage knock tokens out of the racks? | Yes: every **second** unshielded hit throws one random token onto the bridge in front of its rack. At one per hit, the racks were empty after about ten hits | `HitsPerLostToken` (0 = off) |
-| 2 | Should engineers see enemies and shots below the bridges? | No, only the ground, the hits (screen shake, lost token) and the status bars. A rough, visual-only position feed would be the next step | New data in `MissionLink` |
+| 1 | Should damage knock tokens out of the guns? | Yes: every **second** unshielded hit throws one random token onto the catwalk in front of its gun. At one per hit, the guns were empty after about ten hits | `HitsPerLostToken` (0 = off) |
+| 2 | Should engineers see enemies and shots below the ship? | No, only the ground, the hits (screen shake, lost token) and the status bars. A rough, visual-only position feed would be the next step | New data in `MissionLink` |
 | 3 | How does a mission end? | Survive 180 s = destination reached; hull 0 = ship lost. After 5 s everyone goes back to the crew room. No reward yet | `MissionSeconds`, `ResultSeconds` |
 | 4 | Does the loadout carry over to the next mission? | No, every mission starts with the same loadout | `StartLoadout`, `MissionLink.HostStart` |
-| 5 | Where do tokens come from? | Endless crates: `L R H A` on the left, `S G X U` on the right, so building means walking. Any crate takes any token back | `ContentBuilder.BuildDeck` |
-| 6 | How many sockets per rack? | 8 for every trigger. The concept wants short sequences for frequent triggers; for now only the cooldown (base + per token) does that job | `Loadout.SocketCount`, trigger cooldowns |
+| 5 | Where do tokens come from? | Endless crates: `L R H A` on the left of the deckhouse, `S G X U` on the right, so building means walking or throwing. Any crate takes any token back | `ContentBuilder.BuildDeck` |
+| 6 | How many sockets per gun? | 6 at the start, up to 8 through an upgrade, the same for every trigger. The concept wants short sequences for frequent triggers; for now only the cooldown (base + per token) does that job | `Sockets` per slot in `StartLoadout`; `Loadout.MaxSockets` |
 | 7 | What do players 3 and 4 do? | They walk the engineering deck and help, instead of only watching | `CrewSession.IsWalking` |
-| 8 | Can engineers rewire triggers mid-flight? | Yes, freely, with the lever left of each rack. A trigger can only be in one slot. The slot's running cooldown stays | `TriggerSwitch` |
+| 8 | Can engineers rewire triggers mid-flight? | Yes, freely, with the lever at the front of each gun. A trigger can only be in one slot. The slot's running cooldown stays | `TriggerSwitch` |
 | 9 | What happens to a sequence with no ability in it? | The trigger does nothing and has no cooldown | `PilotSim.Fire` |
 | 10 | Sideways shots through sockets on the engineer's side? | Not built. The ship fires forward; only the two broadsides fire sideways | `PARKING_LOT.md` |
+| 11 | How does an upgrade add a slot or sockets? | Prepared, not built: slot 4 is a gondola that is out of order until it is repaired; more sockets = a longer opening in the gun. When you get them and what they cost is open | `StartLoadout` (length and `Sockets`) |
+| 12 | Are gondolas at different heights easy enough to navigate? | Rear pair 1.2 m lower, reached by a ramp, so it fires below the front pair. Higher would not work: throws would not reach | `RearFloor` in `EngineeringDeckBuilder` |
+| 13 | Can the deckhouse be entered? | No, but it is large enough (4.4 × 9 m) and has a door | `BuildBoilerHouse` |
+| 14 | Should all throws reach? | From the railing in the middle, every socket of the nearer guns is in reach (about 5 m). Longer diagonals fall into the gap | `ThrowSpeed`, gondola positions |
 
 ## Rules picked where the concept was silent
 

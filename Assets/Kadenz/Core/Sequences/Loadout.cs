@@ -30,41 +30,47 @@ namespace Kadenz.Core.Sequences
     {
         public TriggerKind Trigger;
         public string Tokens = "";
+        /// <summary>How many sockets the niche of this gondola has.</summary>
+        public int Sockets = 6;
     }
 
     /// <summary>
-    /// The slots of the ship: each has a trigger and a row of token sockets. Active and passive triggers share
-    /// the slots, and a trigger is in at most one of them.
+    /// The slots of the ship, one per gondola: each has a trigger and a row of token sockets. Active and passive
+    /// triggers share the slots, and a trigger is in at most one of them. How many slots there are and how many
+    /// sockets each has comes from the start loadout, so a ship can have more of both.
     /// </summary>
     public sealed class Loadout
     {
-        public const int SlotCount = 3;
-        public const int SocketCount = 8;
+        public const int MaxSlots = 4;
+        public const int MaxSockets = 8;
 
         private static readonly TriggerKind[] s_allTriggers = (TriggerKind[])Enum.GetValues(typeof(TriggerKind));
 
-        private readonly char[][] _sockets = new char[SlotCount][];
-        private readonly TriggerKind[] _triggers = new TriggerKind[SlotCount];
+        private readonly char[][] _sockets;
+        private readonly TriggerKind[] _triggers;
 
         public Loadout(IReadOnlyList<SlotConfig> start)
         {
-            if (start.Count != SlotCount) throw new ArgumentException($"A loadout has {SlotCount} slots.");
-            for (var slot = 0; slot < SlotCount; slot++)
+            if (start.Count < 1 || start.Count > MaxSlots) throw new ArgumentException($"A loadout has 1 to {MaxSlots} slots.");
+            _sockets = new char[start.Count][];
+            _triggers = new TriggerKind[start.Count];
+            for (var slot = 0; slot < start.Count; slot++)
             {
                 _triggers[slot] = start[slot].Trigger;
                 var tokens = start[slot].Tokens;
-                if (tokens.Length > SocketCount) throw new ArgumentException($"Slot {slot} has more than {SocketCount} tokens.");
-                _sockets[slot] = tokens.PadRight(SocketCount, TokenDefinition.Empty).ToCharArray();
+                var sockets = start[slot].Sockets;
+                if (sockets < 1 || sockets > MaxSockets) throw new ArgumentException($"Slot {slot} needs 1 to {MaxSockets} sockets.");
+                if (tokens.Length > sockets) throw new ArgumentException($"Slot {slot} has more than {sockets} tokens.");
+                _sockets[slot] = tokens.PadRight(sockets, TokenDefinition.Empty).ToCharArray();
             }
         }
+
+        public int SlotCount => _sockets.Length;
 
         public TriggerKind TriggerOf(int slot) => _triggers[slot];
 
         /// <summary>The master sequence, one character per socket, <see cref="TokenDefinition.Empty"/> for gaps.</summary>
         public string TokensOf(int slot) => new string(_sockets[slot]);
-
-        public static bool IsSocket(int slot, int socket) =>
-            slot >= 0 && slot < SlotCount && socket >= 0 && socket < SocketCount;
 
         public char TokenAt(int slot, int socket) => _sockets[slot][socket];
 
@@ -99,7 +105,7 @@ namespace Kadenz.Core.Sequences
             var pick = random.Range(0, filled);
             for (slot = 0; slot < SlotCount; slot++)
             {
-                for (socket = 0; socket < SocketCount; socket++)
+                for (socket = 0; socket < _sockets[slot].Length; socket++)
                 {
                     if (_sockets[slot][socket] == TokenDefinition.Empty || pick-- > 0) continue;
                     token = Exchange(slot, socket, TokenDefinition.Empty);

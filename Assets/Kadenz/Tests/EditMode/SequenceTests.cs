@@ -112,7 +112,25 @@ namespace Kadenz.Tests.EditMode
             var loadout = NewLoadout();
             Assert.That(loadout.Exchange(0, 3, 'A'), Is.EqualTo(TokenDefinition.Empty));
             Assert.That(loadout.Exchange(0, 1, 'S'), Is.EqualTo('A'));
-            Assert.That(loadout.TokensOf(0), Is.EqualTo("LSLA...."));
+            Assert.That(loadout.TokensOf(0), Is.EqualTo("LSLA.."));
+        }
+
+        [Test]
+        public void Loadout_MoreGondolasAndLargerNiches_ComeFromTheStartLoadout()
+        {
+            var loadout = new Loadout(new[]
+            {
+                new SlotConfig { Trigger = TriggerKind.Primary, Tokens = "LAL", Sockets = 8 },
+                new SlotConfig { Trigger = TriggerKind.Secondary },
+                new SlotConfig { Trigger = TriggerKind.Special },
+                new SlotConfig { Trigger = TriggerKind.EnemyDestroyed, Sockets = 7 },
+            });
+            Assert.That(loadout.SlotCount, Is.EqualTo(4));
+            Assert.That(loadout.TokensOf(0), Is.EqualTo("LAL....."));
+            Assert.That(loadout.TokensOf(3), Is.EqualTo("......."));
+            loadout.CycleTrigger(3);
+            Assert.That(loadout.TriggerOf(3), Is.EqualTo(TriggerKind.DamageDealt));
+            Assert.Throws<System.ArgumentException>(() => new Loadout(new[] { new SlotConfig { Tokens = "LALALAL" } }), "7 tokens, 6 sockets");
         }
 
         [Test]

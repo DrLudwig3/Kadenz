@@ -6,7 +6,7 @@ Instructions for Claude Code working in this repository. Read this file first, e
 
 **Kadenz** (working title) is an online co-op game for 2+ players, built in Unity. One player is the **pilot** (top-down ship shooter), the others are **engineers** (3D, walking on bridges, physically carrying "tokens" into slots to build the token sequences that trigger the pilot's abilities). Tone: playful party co-op in a Victorian steampunk zeppelin, with Overcooked-style chaos (dash, bump, throw).
 
-Read `docs/GAME_BRIEF.md` for the full picture. **Slices 0 to 2 are built** (`docs/slice-*.md`), including a first walkable engineering deck; their human playtests are pending. No slice is active: work on playtest feedback and `docs/OPEN_QUESTIONS.md`, and write a spec before starting slice 3.
+Read `docs/GAME_BRIEF.md` for the full picture. **Slices 0 to 2 are built** (`docs/slice-*.md`), including a walkable airship with four gun gondolas; their human playtests are pending. No slice is active: work on playtest feedback and `docs/OPEN_QUESTIONS.md`, and write a spec before starting slice 3.
 
 ## 2. Tech stack (decided)
 

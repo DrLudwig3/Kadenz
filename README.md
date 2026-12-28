@@ -42,12 +42,14 @@ Keyboard and gamepad work at the same time and gamepads can be plugged in while 
 ### The mission
 
 - **Pilot:** the ship always fires forward. The three panels at the bottom are the ship's slots: trigger, tokens, what they fire, cooldown. Chips light up when they fire. Survive until the route bar is full.
-- **Engineers:** three bridges, one rack of 8 sockets per slot. Take a token from a crate (neutral ones and attack on the left, the rest on the right), carry it to a socket and press Interact: insert, take or swap. The sign on the rack shows what the sequence fires; the recipe list is at the top right.
+- **Engineers:** the airship has a large main deck and four gun gondolas, one per slot. Take a token from a crate at the deckhouse (neutral ones and attack on the left, the rest on the right), carry it over a bridge to a gondola and press Interact at a socket: insert, take or swap. Or **throw it across the gap** from the railing (about 5 m) to someone on the catwalk; that is much shorter than the walk. The sign behind a gun shows what the sequence fires; the recipe list is at the top right. The camera follows you.
+- **Fourth gondola:** out of order for now. Its loading chamber is boarded up until an upgrade repairs it (not in the game yet; see "Larger ships" below).
 - **Overlap:** every ability found in a rack fires, and tokens count for several abilities: `LAL` fires once, `LALAL` twice, `RALALU` fires a strong shot and a boosted basic shot. Gaps split a sequence.
-- **Triggers:** the lever left of a rack changes what sets the slot off: a pilot button, "on every kill" or "per 100 damage".
+- **Triggers:** the lever at the front end of a gun changes what sets the slot off: a pilot button, "on every kill" or "per 100 damage".
 - **Energy:** each `X` costs 1 energy per activation; `RGL` makes 1. What cannot be paid fizzles (dark flash).
-- **Hits:** the deck shakes, and every second hit throws a token out of a rack onto the bridge. Pick it up and put it back. A shield absorbs a hit.
-- Tokens can be dropped, thrown and caught like cans, and a bump makes you drop them. The bridges have no railing.
+- **Hits:** the deck shakes, and every second hit throws a token out of a gun onto its catwalk. Pick it up and put it back. A shield absorbs a hit.
+- Tokens can be dropped, thrown and caught like cans, and a bump makes you drop them. Thrown tokens stay about where they land. The bridges and catwalks have no railing.
+- **Larger ships (for testing):** in `MissionTuning.asset`, `Pilot > Start Loadout`: `Sockets` (1 to 8) sets how long a loading chamber is, and a fourth entry repairs the fourth gondola.
 
 ### What to look at in the crew room
 

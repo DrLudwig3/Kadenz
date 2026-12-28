@@ -216,13 +216,14 @@ namespace Kadenz.Net
             if (_cans.TakeToken(player) == null) _cans.GiveToken(player, crate.Token);
         }
 
-        /// <summary>Host: a hit knocked a token out of its socket; it lands on the deck in front of the rack.</summary>
+        /// <summary>Host: a hit knocked a token out of its socket; it lands on the catwalk in front of the niche.</summary>
         internal void HostSpillToken(int slot, int socket, char token)
         {
             var deck = EngineeringDeck.Active;
             if (deck == null || !InMission) return;
-            var velocity = new Vector3(Random.Range(-0.4f, 0.4f), 0f, -1f) * _mission.Tuning.KnockOutSpeed + Vector3.up * _mission.Tuning.KnockOutLift;
-            _cans.SpillToken(token, deck.SocketAt(slot, socket).TokenPosition, velocity);
+            var from = deck.SocketAt(slot, socket);
+            var direction = from.Outward + Vector3.Cross(Vector3.up, from.Outward) * Random.Range(-0.4f, 0.4f);
+            _cans.SpillToken(token, from.TokenPosition, direction * _mission.Tuning.KnockOutSpeed + Vector3.up * _mission.Tuning.KnockOutLift);
         }
 
         // ---------- carrying cans ----------

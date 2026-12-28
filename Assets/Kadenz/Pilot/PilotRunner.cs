@@ -29,11 +29,9 @@ namespace Kadenz.Pilot
 
         public void Tick(float deltaTime, PilotInput input)
         {
-            for (var slot = 0; slot < Loadout.SlotCount; slot++)
-            {
-                // Until the first loadout has arrived the simulation uses the start loadout.
-                if (_link.TokensOf(slot).Length == Loadout.SocketCount) Sim.SetSlot(slot, _link.TriggerOf(slot), _link.TokensOf(slot));
-            }
+            // Until the first loadout has arrived the simulation uses the start loadout.
+            for (var slot = 0; _link.HasLoadout && slot < Loadout.MaxSlots; slot++)
+                Sim.SetSlot(slot, _link.TriggerOf(slot), _link.TokensOf(slot));
 
             var wasFlying = Sim.Outcome == MissionOutcome.Flying;
             for (var left = deltaTime; left > 0f; left -= MaxStep)
