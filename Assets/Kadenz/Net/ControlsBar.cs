@@ -75,7 +75,7 @@ namespace Kadenz.Net
             x += ThrowColumn + Gap;
 
             var handState = carrying ? CapState.Ready : CapState.Dim;
-            DrawButton(player.ButtonLabel(PlayerInputReader.UseAction), "Drink", player.CarriedToken != null ? CapState.Dim : handState, pad, x, baseline, Column, Cap, Cap);
+            DrawButton(player.ButtonLabel(PlayerInputReader.UseAction), "Drink", player.CarriesDrink ? CapState.Ready : CapState.Dim, pad, x, baseline, Column, Cap, Cap);
             x += Column + Gap;
             DrawButton(player.ButtonLabel(PlayerInputReader.DropAction), "Drop", handState, pad, x, baseline, Column, Cap, Cap);
 

@@ -37,7 +37,7 @@ namespace Kadenz.Tests.PlayMode
 
         protected override void OnOneTimeSetup()
         {
-            foreach (var name in new[] { "PF_CrewPlayer", "PF_CrewSession", "PF_Can", "PF_Trash", "PF_Token" })
+            foreach (var name in new[] { "PF_CrewPlayer", "PF_CrewSession", "PF_Can", "PF_Trash", "PF_Token", "PF_Battery" })
                 _prefabs.Add(AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}{name}.prefab"));
             _tuning = Object.Instantiate(AssetDatabase.LoadAssetAtPath<HubTuning>("Assets/Kadenz/Settings/HubTuning.asset"));
             _tuning.CountdownSeconds = 0f;
@@ -184,6 +184,90 @@ namespace Kadenz.Tests.PlayMode
             AssertFloor(room.RespawnPosition(0), "respawn");
         }
 
+        [UnityTest]
+        public IEnumerator PilotCatchesCargo_BatteryLandsOnTheStern_AndIsCarriedToTheMachineRoom()
+        {
+            var pilot = m_ClientNetworkManagers[0];
+            var engineer = m_ClientNetworkManagers[1];
+            yield return StartMission(pilot, engineer);
+            var notices = 0;
+            foreach (var nm in m_NetworkManagers) LinkOf(nm).CargoCaught += () => notices++;
+
+            LinkOf(engineer).ReportCargoCaught();
+            var runner = new PilotRunner(LinkOf(pilot));
+            runner.Sim.AddCargo(runner.Sim.ShipPosition);
+            runner.Tick(0.02f, default);
+            yield return WaitForConditionOrTimeOut(() => notices == 3 && m_NetworkManagers.All(nm => BatteriesSeenBy(nm) == 1));
+            AssertOnTimeout("the battery did not appear once everywhere");
+            yield return WaitWithoutClientCopies(2f);
+            Assert.That(_session.LiveBatteries, Is.EqualTo(1), "only the pilot can catch cargo, and it stays on the ship");
+            var battery = m_ServerNetworkManager.SpawnManager.SpawnedObjectsList.First(o => o.TryGetComponent(out CrewBattery _));
+            Assert.That(new Vector2(battery.transform.position.x, battery.transform.position.z + 10.4f).magnitude, Is.LessThan(2.3f), $"{battery.transform.position}");
+            Assert.That(battery.transform.position.y, Is.EqualTo(0f).Within(0.4f));
+
+            var carrier = HostCopyOf(engineer);
+            var spot = new Vector3(battery.transform.position.x, 0f, battery.transform.position.z);
+            carrier.SendTeleport(spot, 0f);
+            yield return WaitForConditionOrTimeOut(() => (carrier.transform.position - spot).magnitude < 0.3f);
+            AssertOnTimeout("nobody got to the battery");
+            _session.HandlePickUp(carrier, battery.NetworkObjectId);
+            Assert.That(carrier.IsCarrying, Is.True);
+            _session.HandleUse(carrier);
+            yield return Use(carrier, "propeller_0_0");
+            Assert.That(carrier.IsCarrying, Is.True, "a battery is no drink and no token");
+            yield return Use(carrier, "machine_room");
+            Assert.That(carrier.IsCarrying, Is.False);
+            Assert.That(_session.LiveBatteries, Is.EqualTo(0));
+            yield return Use(carrier, "machine_room");
+            yield return WaitForConditionOrTimeOut(() => m_NetworkManagers.All(nm => LinkOf(nm).Batteries == 1));
+            AssertOnTimeout("the machine room does not count one battery everywhere");
+        }
+
+        [UnityTest]
+        public IEnumerator PropellerTokens_ReachThePilot_AndAHitThrowsThemOntoTheStern()
+        {
+            var pilot = m_ClientNetworkManagers[0];
+            yield return StartMission(pilot, m_ClientNetworkManagers[1]);
+            var builder = HostCopyOf(m_ClientNetworkManagers[1]);
+            yield return Use(builder, "crate_A");
+            yield return Use(builder, "propeller_1_2");
+            yield return WaitForConditionOrTimeOut(() => m_NetworkManagers.All(nm => LinkOf(nm).PropellerTokensOf(1) == "..A"));
+            AssertOnTimeout("the propeller's tokens did not arrive everywhere");
+            Assert.That(CrewRoom.Active.TryGetInteractable("propeller_1_3", out var covered) && !covered.isActiveAndEnabled, Is.True);
+
+            var runner = new PilotRunner(LinkOf(pilot));
+            runner.Tick(0.02f, new PilotInput { Primary = true });
+            Assert.That(runner.Sim.Shots.Single().Damage, Is.GreaterThan(10f));
+
+            foreach (var nm in m_ClientNetworkManagers) Assert.That(BatteriesSeenBy(nm), Is.EqualTo(0));
+            for (var socket = 0; socket < 3; socket++)
+            {
+                _session.HostSpillToken(Loadout.MaxSlots + socket % 2, socket, 'L');
+            }
+            yield return WaitWithoutClientCopies(2f);
+            Assert.That(_session.LiveTokens, Is.EqualTo(3), "knocked-out tokens fell off the stern");
+        }
+
+        private static int BatteriesSeenBy(NetworkManager networkManager) =>
+            networkManager.SpawnManager.SpawnedObjectsList.Count(o => o.TryGetComponent(out CrewBattery _));
+
+        /// <summary>
+        /// All instances share one physics scene here: the clients' copies of loose items would push the host's
+        /// around. Every frame, because releasing an item switches its collider on again.
+        /// </summary>
+        private IEnumerator WaitWithoutClientCopies(float seconds)
+        {
+            for (var end = Time.time + seconds; Time.time < end;)
+            {
+                foreach (var nm in m_ClientNetworkManagers)
+                {
+                    foreach (var copy in nm.SpawnManager.SpawnedObjectsList.Where(o => o.TryGetComponent(out CrewCan _)))
+                        foreach (var part in copy.GetComponentsInChildren<Collider>()) part.enabled = false;
+                }
+                yield return null;
+            }
+        }
+
         /// <summary>The point of the layout: a token thrown across the gap saves the walk over the bridge.</summary>
         [UnityTest]
         public IEnumerator TokenThrownFromTheMainDeck_StaysOnTheGondola([Values(0, 1, 2)] int slot, [Values(0, 5)] int socket)
@@ -201,17 +285,7 @@ namespace Kadenz.Tests.PlayMode
             var hand = thrower.transform.position + Vector3.up * (thrower.HoldPoint.position.y - thrower.transform.position.y);
             var token = m_ServerNetworkManager.SpawnManager.SpawnedObjectsList.First(o => o.TryGetComponent(out CrewToken _)).transform;
             _session.HandleThrow(thrower, hand, target.AnchorPosition - spot);
-            for (var end = Time.time + 2.5f; Time.time < end;)
-            {
-                // All instances share one physics scene here: the clients' copies would push the host's token
-                // around. Every frame, because releasing an item switches its collider on again.
-                foreach (var nm in m_ClientNetworkManagers)
-                {
-                    foreach (var copy in nm.SpawnManager.SpawnedObjectsList.Where(o => o.TryGetComponent(out CrewToken _)))
-                        foreach (var part in copy.GetComponentsInChildren<Collider>()) part.enabled = false;
-                }
-                yield return null;
-            }
+            yield return WaitWithoutClientCopies(2.5f);
             Assert.That(token != null, Is.True, "the token fell off the ship");
             Assert.That(token.position.y, Is.GreaterThan(target.AnchorPosition.y - 0.1f));
             Assert.That(side * token.position.x, Is.GreaterThan(7.6f), $"it did not get across: {token.position}");

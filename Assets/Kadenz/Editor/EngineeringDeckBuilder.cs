@@ -38,6 +38,10 @@ namespace Kadenz.Editor
         private const float NicheHeight = 0.5f;
         private const float NicheDepth = 0.48f;
         private static readonly Vector3 s_stern = new Vector3(0f, 0f, -10.4f);
+        // Players start and come back between the deckhouse and the stern deck.
+        private static readonly Vector3 s_arrival = new Vector3(0f, 0f, -7.1f);
+        private const float CargoDropHeight = 6f;
+        private const float HouseHalfLength = 4.5f;
         private static readonly Vector2 s_playHalfExtents = new Vector2(15f, 16f);
 
         /// <summary>Where a slot's gondola hangs. The bridge goes from the edge of the hull to the catwalk, points as (out, z).</summary>
@@ -102,6 +106,15 @@ namespace Kadenz.Editor
                 (signs[slot], levers[slot], damage[slot], flashes[slot]) = BuildGondola(gondola.transform, slot, s_gondolas[slot], sockets, interactables);
             }
 
+            var propellers = new Object[Loadout.Propellers];
+            for (var i = 0; i < propellers.Length; i++) propellers[i] = BuildPropeller(logic.transform, i, sockets, interactables);
+            var machineRoom = BuildMachineRoomDoor(logic.transform);
+            interactables.Add(machineRoom);
+            // The stern deck stays free for what the pilot catches.
+            Primitive(PrimitiveType.Cylinder, "SM_CargoMark", greybox, s_stern + Vector3.up * 0.005f, new Vector3(2f, 0.005f, 2f), Mat("M_Battery"), collider: false);
+            Primitive(PrimitiveType.Cylinder, "SM_CargoMarkInner", greybox, s_stern + Vector3.up * 0.01f, new Vector3(1.75f, 0.005f, 1.75f), Mat("M_Floor"), collider: false);
+            var cargoDrop = Child("CargoDrop", logic.transform, s_stern + Vector3.up * CargoDropHeight);
+
             // Hatches of the boiler house: neutral tokens and attack on the left, the special ones on the right.
             var tokens = tuning.Library.Tokens;
             for (var i = 0; i < tokens.Length; i++)
@@ -113,8 +126,8 @@ namespace Kadenz.Editor
             var spawnRoot = Child("SpawnPoints", logic.transform, Vector3.zero).transform;
             var spawns = new Object[4];
             for (var i = 0; i < spawns.Length; i++)
-                spawns[i] = Child($"Spawn_{i + 1:00}", spawnRoot, s_stern + new Vector3(i % 2 == 0 ? -0.55f : 0.55f, 0f, i < 2 ? 0.45f : -0.55f)).transform;
-            var respawn = Child("Anchor_Respawn", logic.transform, s_stern);
+                spawns[i] = Child($"Spawn_{i + 1:00}", spawnRoot, s_arrival + new Vector3(i % 2 == 0 ? -0.55f : 0.55f, 0f, i < 2 ? 0.45f : -0.55f)).transform;
+            var respawn = Child("Anchor_Respawn", logic.transform, s_arrival);
 
             AssignArray(room, "_zones", new Object[0]);
             AssignArray(room, "_spawnPoints", spawns);
@@ -125,6 +138,9 @@ namespace Kadenz.Editor
             AssignVector2(room, "_playHalfExtents", s_playHalfExtents);
             Assign(deck, "_tuning", tuning);
             AssignArray(deck, "_sockets", sockets.ToArray());
+            AssignArray(deck, "_propellers", propellers);
+            Assign(deck, "_machineRoom", machineRoom);
+            Assign(deck, "_cargoDrop", cargoDrop.transform);
             AssignArray(deck, "_signs", signs);
             AssignArray(deck, "_levers", levers);
             AssignArray(deck, "_damage", damage);
@@ -144,7 +160,8 @@ namespace Kadenz.Editor
             var stern = new Vector2[20];
             for (var i = 0; i < stern.Length; i++) stern[i] = OnStern(i * 360f / stern.Length);
             Floor("SM_SternDeck", parent, stern, "M_Floor");
-            for (var angle = -205f; angle < 24f; angle += 23f) Railing(parent, Flat(OnStern(angle)), Flat(OnStern(angle + 23f)));
+            // Open where the propellers are; those close the gap themselves.
+            for (var angle = -159f; angle < -22f; angle += 23f) Railing(parent, Flat(OnStern(angle)), Flat(OnStern(angle + 23f)));
 
             // Railings all around, so thrown tokens stay on board. Only the bridges are open.
             foreach (var side in new[] { -1f, 1f })
@@ -170,7 +187,7 @@ namespace Kadenz.Editor
         /// <summary>The house in the middle, large enough to go inside one day (closed for now).</summary>
         private static void BuildBoilerHouse(Transform parent)
         {
-            const float length = 9f;
+            const float length = HouseHalfLength * 2f;
             const float back = -length * 0.5f;
             var root = Child("BoilerHouse", parent, Vector3.zero).transform;
             Primitive(PrimitiveType.Cube, "SM_House", root, new Vector3(0f, HouseHeight * 0.5f, 0f), new Vector3(HouseHalfWidth * 2f, HouseHeight, length), Mat("M_Wall"));
@@ -186,6 +203,91 @@ namespace Kadenz.Editor
                 Beam("SM_Pipe", root, new Vector3(x, HouseHeight + 0.2f, back + 0.4f), new Vector3(x, HouseHeight + 0.2f, 3.6f), 0.2f, "M_Brass");
                 Primitive(PrimitiveType.Cube, "SM_FurnaceWindow", root, new Vector3(x, 0.85f, back), new Vector3(0.8f, 0.5f, 0.06f), Mat("M_Glow"), collider: false);
             }
+        }
+
+        /// <summary>The door towards the stern takes batteries in.</summary>
+        private static MachineRoom BuildMachineRoomDoor(Transform parent)
+        {
+            var root = Child("MachineRoom", parent, new Vector3(0f, 0f, -HouseHalfLength));
+            Primitive(PrimitiveType.Cube, "SM_BatteryLamp", root.transform, new Vector3(0f, 1.5f, -HouseHalfLength - 0.06f), new Vector3(0.5f, 0.14f, 0.1f), Mat("M_Battery"), collider: false);
+            var sign = Label("Sign", root.transform, new Vector3(0f, HouseHeight + 0.14f, -HouseHalfLength + 0.55f), 0.07f);
+            sign.anchor = TextAnchor.MiddleCenter;
+            sign.text = "";
+            var machineRoom = root.AddComponent<MachineRoom>();
+            Wire(machineRoom, "machine_room", new Vector3(0f, 0f, -HouseHalfLength - 0.7f), new Vector3(0f, 1.3f, -HouseHalfLength - 0.7f));
+            Assign(machineRoom, "_sign", sign);
+            return machineRoom;
+        }
+
+        // ---------- propellers ----------
+
+        /// <summary>
+        /// Engine with a propeller beside the stern deck, where that meets the main hull. The sockets are in a row
+        /// along its inner side; sockets a propeller does not have are covered. Wood and brass, so it is no gun.
+        /// </summary>
+        private static Propeller BuildPropeller(Transform parent, int index, List<Object> sockets, List<Object> interactables)
+        {
+            const float shelfTop = NicheHeight;
+            const float inner = 2.2f;
+            const float shelfWidth = 0.5f;
+            const float engineX = 3f;
+            const float engineY = 0.45f;
+            const float front = -9.2f;
+            const float back = -11.5f;
+            const float middle = (front + back) * 0.5f;
+            const float bladeZ = back - 0.45f;
+            var side = index == 0 ? -1f : 1f;
+            Vector3 At(float x, float y, float z) => new Vector3(side * x, y, z);
+
+            var root = Child($"Propeller_{index + 1}", parent, At(engineX, engineY, middle)).transform;
+            Beam("SM_Engine", root, At(engineX, engineY, front), At(engineX, engineY, back), 0.95f, "M_Ship");
+            foreach (var z in new[] { front, middle, back }) Beam("SM_EngineRing", root, At(engineX, engineY, z - 0.06f), At(engineX, engineY, z + 0.06f), 1.05f, "M_Brass");
+            Primitive(PrimitiveType.Sphere, "SM_Nose", root, At(engineX, engineY, front), new Vector3(0.95f, 0.95f, 0.8f), Mat("M_Ship"), collider: false);
+            Beam("SM_Shaft", root, At(engineX, engineY, back), At(engineX, engineY, bladeZ), 0.2f, "M_Dark");
+            Beam("SM_Mount", root, At(1.6f, -0.35f, front - 0.3f), At(engineX, engineY - 0.3f, front - 0.3f), 0.18f, "M_Brass");
+            Beam("SM_Mount", root, At(1.4f, -0.35f, back + 0.3f), At(engineX, engineY - 0.3f, back + 0.3f), 0.18f, "M_Brass");
+            Primitive(PrimitiveType.Cube, "SM_Shelf", root, At(inner + shelfWidth * 0.5f, shelfTop * 0.5f - 0.1f, middle), new Vector3(shelfWidth, shelfTop + 0.2f, front - back), Mat("M_Table"));
+            // Upright, so a thrown token falls back onto the shelf or the deck.
+            Child("Blocker", root, At(inner + shelfWidth + 0.4f, 0.4f, middle)).AddComponent<BoxCollider>().size = new Vector3(0.8f, 1.2f, front - back);
+
+            var blades = Child("Blades", root, At(engineX, engineY, bladeZ));
+            for (var i = 0; i < 3; i++)
+            {
+                var turn = Quaternion.Euler(0f, 0f, i * 120f);
+                var blade = Primitive(PrimitiveType.Cube, "SM_Blade", blades.transform, blades.transform.position + turn * Vector3.up * 0.52f, new Vector3(0.26f, 0.95f, 0.07f), Mat("M_Brass"), collider: false);
+                blade.transform.rotation = turn * Quaternion.Euler(0f, 25f, 0f);
+            }
+            Primitive(PrimitiveType.Sphere, "SM_Hub", blades.transform, blades.transform.position, Vector3.one * 0.32f, Mat("M_Vending"), collider: false);
+
+            for (var i = 0; i < Loadout.MaxPropellerSockets; i++)
+            {
+                var z = middle + ((Loadout.MaxPropellerSockets - 1) * 0.5f - i) * SocketSpacing;
+                var center = At(inner + shelfWidth * 0.5f, shelfTop, z);
+                var cover = Primitive(PrimitiveType.Cube, "SM_Cover", root, center + Vector3.up * 0.05f, new Vector3(shelfWidth, 0.1f, SocketSpacing), Mat("M_Ship"), collider: false);
+                var socket = Child($"Socket_{i + 1}", root, center);
+                Primitive(PrimitiveType.Cube, "SM_Socket", socket.transform, center + Vector3.up * 0.02f, new Vector3(0.4f, 0.05f, 0.42f), Mat("M_Brass"), collider: false);
+                var face = BuildTokenFace(socket.transform, center + Vector3.up * 0.22f, 0.36f);
+                var logic = socket.AddComponent<TokenSocket>();
+                // On the round deck, just inside its edge.
+                const float reach = SternRadius - 0.55f;
+                var fromMiddle = z - s_stern.z;
+                Wire(logic, $"propeller_{index}_{i}", At(Mathf.Sqrt(reach * reach - fromMiddle * fromMiddle), 0f, z), center + Vector3.up * 0.75f);
+                AssignInt(logic, "_slot", Loadout.MaxSlots + index);
+                AssignInt(logic, "_socket", i);
+                Assign(logic, "_face", face);
+                Assign(logic, "_closedHull", cover);
+                cover.SetActive(false);
+                sockets.Add(logic);
+                interactables.Add(logic);
+            }
+
+            var sign = Label("Sign", root, At(engineX + 1.9f, 0f, middle + 0.4f), 0.055f);
+            sign.anchor = TextAnchor.UpperCenter;
+            sign.text = "";
+            var propeller = root.gameObject.AddComponent<Propeller>();
+            Assign(propeller, "_blades", blades.transform);
+            Assign(propeller, "_sign", sign);
+            return propeller;
         }
 
         // ---------- gondolas ----------

@@ -19,6 +19,9 @@ namespace Kadenz.Content
         [Min(0f)] public float KnockOutSpeed = 0.8f;
         [Min(0f)] public float KnockOutLift = 2.4f;
 
+        [Tooltip("How far (m) from the middle of the stern deck a caught battery can land.")]
+        [Min(0f)] public float BatteryScatter = 0.8f;
+
         [Header("Network")]
         [Tooltip("How often per second the pilot's machine sends hull, energy and distance flown.")]
         [Range(1, 30)] public int StatusRate = 10;

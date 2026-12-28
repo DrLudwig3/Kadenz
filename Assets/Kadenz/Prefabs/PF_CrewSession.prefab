@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2394149930
+  GlobalObjectIdHash: 3602260187
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -92,4 +92,5 @@ MonoBehaviour:
   _canPrefab: {fileID: 8243904636612586914, guid: 563c81521a7a5324fb7d76668ce9ccbb, type: 3}
   _trashPrefab: {fileID: 6986082518570709875, guid: 8ac0a524a0ade2e4cb3071a033a181dd, type: 3}
   _tokenPrefab: {fileID: 2354943854817087436, guid: cd2a37cd2e2d22349b313411fb9e79a5, type: 3}
+  _batteryPrefab: {fileID: 3408832055696511597, guid: 445b6ccf6c26bd044b27d0e29596a8b7, type: 3}
   _mission: {fileID: 1001795185251964473}

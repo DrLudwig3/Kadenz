@@ -219,6 +219,64 @@ namespace Kadenz.Tests.EditMode
         }
 
         [Test]
+        public void Cargo_IsCaughtByFlyingOverIt_AndLostOtherwise()
+        {
+            _config.Cargo = new CargoConfig { Interval = 0f, Speed = 2f };
+            var sim = NewSim();
+            sim.AddCargo(sim.ShipPosition + new Vec2(0f, 2f));
+            sim.AddCargo(sim.ShipPosition + new Vec2(4f, 2f));
+            var caught = 0;
+            for (var t = 0f; t < 6f; t += Dt)
+            {
+                sim.Tick(Dt, default);
+                caught += sim.CargoCaught;
+            }
+            Assert.That(caught, Is.EqualTo(1));
+            Assert.That(sim.Cargo, Is.Empty);
+            Assert.That(sim.Hull, Is.EqualTo(_config.Hull));
+        }
+
+        [Test]
+        public void Cargo_ComesRegularly_AndDoesNotChangeTheWaves()
+        {
+            _config.FirstSpawnAfter = 0f;
+            _config.Enemies = new[] { new EnemyConfig { Kind = EnemyKind.Drifter } };
+            string Waves(float interval, out int crates)
+            {
+                _config.Cargo = new CargoConfig { FirstAfter = 1f, Interval = interval, Speed = 0f };
+                var sim = new PilotSim(_config, _library, 5) { Invincible = true };
+                Run(sim, 5.5f);
+                crates = sim.Cargo.Count;
+                return string.Join("|", sim.Enemies.Select(e => e.Position.ToString()));
+            }
+            var with = Waves(2f, out var some);
+            var without = Waves(0f, out var none);
+            Assert.That(some, Is.EqualTo(3), "after 1, 3 and 5 s");
+            Assert.That(none, Is.EqualTo(0));
+            Assert.That(with, Is.EqualTo(without));
+        }
+
+        [Test]
+        public void Propellers_AddTheirTokensUp_InAnyOrderAndOnBothSides()
+        {
+            _config.Propellers = new PropellerConfig { SpeedPerToken = 0.1f, DamagePerToken = 0.1f, ShieldSeconds = 4f, EnergySeconds = 4f };
+            var sim = NewSim();
+            sim.SetPropeller(0, "LA.");
+            sim.SetPropeller(1, "ARU");
+            sim.Tick(Dt, Fire);
+            Assert.That(sim.Shots.Single().Damage, Is.EqualTo(12f).Within(0.001f));
+            Run(sim, 0.5f, new PilotInput { Move = new Vec2(0f, 1f) });
+            Assert.That(sim.ShipVelocity.Length, Is.EqualTo(_config.ShipSpeed * 1.2f).Within(0.01f));
+
+            sim = NewSim();
+            sim.SetPropeller(0, "GG");
+            sim.SetPropeller(1, "S");
+            Run(sim, 4.1f);
+            Assert.That(sim.Energy, Is.EqualTo(_config.StartEnergy + 2));
+            Assert.That(sim.ShieldTime, Is.GreaterThan(0f));
+        }
+
+        [Test]
         public void SameSeed_GivesTheSameWaves()
         {
             _config.FirstSpawnAfter = 0f;

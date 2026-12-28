@@ -16,6 +16,7 @@ namespace Kadenz.Pilot
     {
         private const float ReferenceHeight = 800f;
         private const float LitTime = 0.35f;
+        private const float NoticeTime = 3f;
 
         private static readonly Color s_panel = new Color(0.10f, 0.08f, 0.07f, 0.72f);
         private static readonly Color s_track = new Color(1f, 1f, 1f, 0.15f);
@@ -31,6 +32,7 @@ namespace Kadenz.Pilot
         private readonly string[] _describedTokens = new string[Loadout.MaxSlots];
         private readonly string[] _descriptions = new string[Loadout.MaxSlots];
         private readonly List<Activation> _matches = new List<Activation>();
+        private float _cargoNoticeUntil;
         private GUIStyle _left;
         private GUIStyle _center;
         private GUIStyle _big;
@@ -49,6 +51,8 @@ namespace Kadenz.Pilot
             if (fizzledMask != 0) _fizzledUntil[slot] = Time.time + 1f;
         }
 
+        public void ShowCargoCaught() => _cargoNoticeUntil = Time.time + NoticeTime;
+
         /// <param name="sim">The simulation if this machine flies, for values without network delay.</param>
         public void Draw(MissionLink link, PilotSim sim, bool cockpit)
         {
@@ -62,6 +66,7 @@ namespace Kadenz.Pilot
             DrawStatus(link, sim, width);
             if (cockpit && sim != null) DrawSlots(link.Tuning, sim, width);
             else DrawRecipes(link.Tuning.Library, width);
+            DrawBatteries(link.Batteries, width);
             DrawOutcome(sim != null ? sim.Outcome : link.Status.Outcome, width);
 
             GUI.matrix = previous;
@@ -89,6 +94,16 @@ namespace Kadenz.Pilot
             Bar(new Rect(x + 80f, 66f, 250f, 8f), distance / (pilot.MissionSeconds * pilot.ScrollSpeed), s_progress);
             GUI.Label(new Rect(x + 10f, 58f, 70f, 24f), "Route", _left);
             GUI.Label(new Rect(x + 340f, 58f, 80f, 24f), $"{kills} down", _left);
+        }
+
+        private void DrawBatteries(int count, float width)
+        {
+            var caught = Time.time < _cargoNoticeUntil;
+            if (count == 0 && !caught) return;
+            var panel = new Rect((width - 420f) * 0.5f, 90f, 420f, 28f);
+            TokenChips.Fill(panel, s_panel, 8f);
+            GUI.Label(new Rect(panel.x + 10f, panel.y + 2f, 400f, 24f),
+                caught ? "Battery caught! It lands on the stern deck." : $"Batteries in the machine room: {count}", _left);
         }
 
         private void DrawSlots(MissionTuning tuning, PilotSim sim, float width)

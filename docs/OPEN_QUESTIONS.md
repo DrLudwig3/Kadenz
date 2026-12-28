@@ -20,6 +20,9 @@
 | 12 | Are gondolas at different heights easy enough to navigate? | Rear pair 1.2 m lower, reached by a ramp, so it fires below the front pair. Higher would not work: throws would not reach | `RearFloor` in `EngineeringDeckBuilder` |
 | 13 | Can the deckhouse be entered? | No, but it is large enough (4.4 × 9 m) and has a door | `BuildBoilerHouse` |
 | 14 | Should all throws reach? | From the railing in the middle, every socket of the nearer guns is in reach (about 5 m). Longer diagonals fall into the gap | `ThrowSpeed`, gondola positions |
+| 15 | What do batteries buy, and when? | Nothing yet: they are only counted in the machine room and stay stored between missions. Obvious uses: repair the fourth gondola, longer loading chambers, more propeller sockets | `MissionLink.Batteries`, `MachineRoom` |
+| 16 | What are the propellers for in the end? | For now each token is a small constant bonus (speed, damage, shield, energy). The owner wants to use them differently later | `PropellerBonus`, `Propellers` and `StartPropellers` in `MissionTuning` |
+| 17 | Can a battery get lost? | Yes: overboard, or when the mission ends before it is delivered | `_whenLost` on `PF_Battery` |
 
 ## Rules picked where the concept was silent
 

@@ -22,7 +22,7 @@ namespace Kadenz.Pilot
         [Tooltip("How quickly the deck camera catches up with the engineer (1/s).")]
         [SerializeField, Min(0f)] private float _deckFollowSpeed = 7f;
         [Tooltip("How far (m) from the middle of the ship the point the deck camera looks at can be.")]
-        [SerializeField] private Vector2 _deckFollowLimits = new Vector2(8f, 8f);
+        [SerializeField] private Vector2 _deckFollowLimits = new Vector2(8f, 9.5f);
         [SerializeField] private PilotInputReader _input;
         [SerializeField] private FieldView _field;
         [SerializeField] private TerrainView _terrain;
@@ -95,6 +95,7 @@ namespace Kadenz.Pilot
             _link = link;
             _link.ShipHit += OnShipHit;
             _link.Fired += OnFired;
+            _link.CargoCaught += _hud.ShowCargoCaught;
         }
 
         private void Unsubscribe()
@@ -102,6 +103,7 @@ namespace Kadenz.Pilot
             if (_link == null) return;
             _link.ShipHit -= OnShipHit;
             _link.Fired -= OnFired;
+            _link.CargoCaught -= _hud.ShowCargoCaught;
             _link = null;
         }
 
@@ -121,7 +123,7 @@ namespace Kadenz.Pilot
             }
             if (session.InMission) _runner.Tick(Time.deltaTime, atTheControls ? _input.Read() : default);
             _scroll = _runner.Sim.ScrollDistance;
-            _field.Show(_runner.Sim, _link.Tuning.Pilot.ShipSpeed);
+            _field.Show(_runner.Sim, _link.Tuning.Pilot);
         }
 
         private void OnStepped()

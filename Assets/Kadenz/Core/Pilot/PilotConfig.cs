@@ -32,6 +32,17 @@ namespace Kadenz.Core.Pilot
         public int ShotDamage = 1;
     }
 
+    /// <summary>Crates that drift down the field; flying over one sends a battery to the engineers.</summary>
+    [Serializable]
+    public sealed class CargoConfig
+    {
+        public float FirstAfter = 12f;
+        /// <summary>Seconds between two crates. 0 = none.</summary>
+        public float Interval = 20f;
+        public float Speed = 2f;
+        public float Radius = 0.6f;
+    }
+
     /// <summary>All numbers of the pilot's field. X is right, Z is forward (up on the screen).</summary>
     [Serializable]
     public sealed class PilotConfig
@@ -60,6 +71,10 @@ namespace Kadenz.Core.Pilot
         public TriggerConfig[] Triggers = Array.Empty<TriggerConfig>();
         public SlotConfig[] StartLoadout = Array.Empty<SlotConfig>();
 
+        // Propellers, left and right of the stern.
+        public PropellerSlotConfig[] StartPropellers = { new PropellerSlotConfig(), new PropellerSlotConfig() };
+        public PropellerConfig Propellers = new PropellerConfig();
+
         // Mission.
         public float MissionSeconds = 180f;
         public float ScrollSpeed = 5f;
@@ -68,6 +83,7 @@ namespace Kadenz.Core.Pilot
         public float SpawnIntervalEnd = 0.7f;
         public float EnemyShotRadius = 0.18f;
         public EnemyConfig[] Enemies = Array.Empty<EnemyConfig>();
+        public CargoConfig Cargo = new CargoConfig();
 
         public TriggerConfig TriggerFor(TriggerKind kind)
         {

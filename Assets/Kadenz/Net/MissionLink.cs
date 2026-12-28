@@ -12,7 +12,7 @@ namespace Kadenz.Net
 {
     /// <summary>
     /// The ship's slots as replicated by the host. A sequence is as long as its slot has sockets; it is empty
-    /// for a slot that is out of order.
+    /// for a slot that is out of order. The propellers follow after the slots.
     /// </summary>
     public struct LoadoutState : INetworkSerializable, IEquatable<LoadoutState>
     {
@@ -24,16 +24,17 @@ namespace Kadenz.Net
         public FixedString32Bytes Tokens1;
         public FixedString32Bytes Tokens2;
         public FixedString32Bytes Tokens3;
+        public FixedString32Bytes Propeller0;
+        public FixedString32Bytes Propeller1;
 
         public static LoadoutState From(Loadout loadout) => new LoadoutState
         {
             Trigger0 = TriggerOf(loadout, 0), Trigger1 = TriggerOf(loadout, 1), Trigger2 = TriggerOf(loadout, 2), Trigger3 = TriggerOf(loadout, 3),
-            Tokens0 = TokensOf(loadout, 0), Tokens1 = TokensOf(loadout, 1), Tokens2 = TokensOf(loadout, 2), Tokens3 = TokensOf(loadout, 3),
+            Tokens0 = loadout.TokensOf(0), Tokens1 = loadout.TokensOf(1), Tokens2 = loadout.TokensOf(2), Tokens3 = loadout.TokensOf(3),
+            Propeller0 = loadout.TokensOf(Loadout.MaxSlots), Propeller1 = loadout.TokensOf(Loadout.MaxSlots + 1),
         };
 
         private static TriggerKind TriggerOf(Loadout loadout, int slot) => slot < loadout.SlotCount ? loadout.TriggerOf(slot) : default;
-
-        private static string TokensOf(Loadout loadout, int slot) => slot < loadout.SlotCount ? loadout.TokensOf(slot) : "";
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -45,14 +46,18 @@ namespace Kadenz.Net
             serializer.SerializeValue(ref Tokens1);
             serializer.SerializeValue(ref Tokens2);
             serializer.SerializeValue(ref Tokens3);
+            serializer.SerializeValue(ref Propeller0);
+            serializer.SerializeValue(ref Propeller1);
         }
 
         public bool Equals(LoadoutState other) =>
             Trigger0 == other.Trigger0 && Trigger1 == other.Trigger1 && Trigger2 == other.Trigger2 && Trigger3 == other.Trigger3
-            && Tokens0.Equals(other.Tokens0) && Tokens1.Equals(other.Tokens1) && Tokens2.Equals(other.Tokens2) && Tokens3.Equals(other.Tokens3);
+            && Tokens0.Equals(other.Tokens0) && Tokens1.Equals(other.Tokens1) && Tokens2.Equals(other.Tokens2) && Tokens3.Equals(other.Tokens3)
+            && Propeller0.Equals(other.Propeller0) && Propeller1.Equals(other.Propeller1);
 
         public override bool Equals(object obj) => obj is LoadoutState other && Equals(other);
-        public override int GetHashCode() => Tokens0.GetHashCode() ^ Tokens1.GetHashCode() ^ Tokens2.GetHashCode() ^ Tokens3.GetHashCode();
+        public override int GetHashCode() => Tokens0.GetHashCode() ^ Tokens1.GetHashCode() ^ Tokens2.GetHashCode() ^ Tokens3.GetHashCode()
+            ^ Propeller0.GetHashCode() ^ Propeller1.GetHashCode();
     }
 
     /// <summary>What a mission is made of; everyone builds the same ground from the seed.</summary>
@@ -92,8 +97,10 @@ namespace Kadenz.Net
         private readonly NetworkVariable<LoadoutState> _loadoutState = new NetworkVariable<LoadoutState>();
         private readonly NetworkVariable<PilotStatus> _status = new NetworkVariable<PilotStatus>();
 
+        private readonly NetworkVariable<int> _batteries = new NetworkVariable<int>();
+
         // Unpacked copy of the replicated loadout, so nobody converts strings every frame.
-        private readonly string[] _tokens = { "", "", "", "" };
+        private readonly string[] _tokens = { "", "", "", "", "", "" };
         private readonly TriggerKind[] _triggers = new TriggerKind[Loadout.MaxSlots];
 
         // Host only.
@@ -108,11 +115,17 @@ namespace Kadenz.Net
         /// <summary>The ship was hit. True: the shield absorbed it.</summary>
         public event Action<bool> ShipHit;
 
+        /// <summary>The pilot caught a crate: a battery is coming down on the stern deck.</summary>
+        public event Action CargoCaught;
+
         public MissionTuning Tuning => _tuning;
         public MissionInfo Info => _info.Value;
         public PilotStatus Status => _status.Value;
         /// <summary>One character per socket; empty for a slot that is out of order.</summary>
         public string TokensOf(int slot) => _tokens[slot];
+        public string PropellerTokensOf(int index) => _tokens[Loadout.MaxSlots + index];
+        /// <summary>Batteries in the machine room. They stay there from one mission to the next.</summary>
+        public int Batteries => _batteries.Value;
         public TriggerKind TriggerOf(int slot) => _triggers[slot];
         /// <summary>The loadout arrives with the mission info, or a moment after it.</summary>
         public bool HasLoadout => _tokens[0].Length > 0;
@@ -139,6 +152,8 @@ namespace Kadenz.Net
             _tokens[1] = state.Tokens1.ToString();
             _tokens[2] = state.Tokens2.ToString();
             _tokens[3] = state.Tokens3.ToString();
+            _tokens[4] = state.Propeller0.ToString();
+            _tokens[5] = state.Propeller1.ToString();
         }
 
         private void Update()
@@ -146,13 +161,15 @@ namespace Kadenz.Net
             var deck = EngineeringDeck.Active;
             if (!IsSpawned || deck == null || !_info.Value.Running || !HasLoadout) return;
             for (var slot = 0; slot < Loadout.MaxSlots; slot++) deck.Show(slot, _triggers[slot], _tokens[slot]);
+            for (var i = 0; i < Loadout.Propellers; i++) deck.ShowPropeller(i, PropellerTokensOf(i));
+            deck.ShowBatteries(Batteries);
         }
 
         // ---------- host: mission and loadout ----------
 
         internal void HostStart(int seed)
         {
-            _loadout = new Loadout(_tuning.Pilot.StartLoadout);
+            _loadout = new Loadout(_tuning.Pilot.StartLoadout, _tuning.Pilot.StartPropellers);
             _random = new Rng(seed);
             _hullHits = 0;
             _resultTimeLeft = _tuning.ResultSeconds;
@@ -179,6 +196,8 @@ namespace Kadenz.Net
             return previous;
         }
 
+        internal void HostStoreBattery() => _batteries.Value++;
+
         internal void HostCycleTrigger(int slot)
         {
             _loadout.CycleTrigger(slot);
@@ -194,6 +213,8 @@ namespace Kadenz.Net
         public void ReportFired(int slot, string tokens, uint fizzledMask) => ReportFiredRpc((byte)slot, tokens, fizzledMask);
 
         public void ReportHit(bool absorbed) => ReportHitRpc(absorbed);
+
+        public void ReportCargoCaught() => ReportCargoCaughtRpc();
 
         private bool IsPilot(RpcParams rpcParams) =>
             _info.Value.Running && Session != null && rpcParams.Receive.SenderClientId == Session.LaunchedPilot;
@@ -220,6 +241,15 @@ namespace Kadenz.Net
             Publish();
             Session.HostSpillToken(slot, socket, token);
         }
+
+        [Rpc(SendTo.Server)]
+        private void ReportCargoCaughtRpc(RpcParams rpcParams = default)
+        {
+            if (IsPilot(rpcParams) && Session.HostDropBattery()) CargoCaughtRpc();
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void CargoCaughtRpc() => CargoCaught?.Invoke();
 
         [Rpc(SendTo.Everyone)]
         private void FiredRpc(byte slot, FixedString32Bytes tokens, uint fizzledMask)

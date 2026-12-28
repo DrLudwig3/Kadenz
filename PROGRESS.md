@@ -6,6 +6,7 @@
 
 - **Slices 1 and 2 are built (2026-12-26)**, including a walkable engineering deck. All human checkpoints are pending. Best guesses for the owner to confirm: `docs/OPEN_QUESTIONS.md`.
 - **Engineers' ship rebuilt (2026-12-28)** from the owner's sketch, see "Airship layout" below. Next: the owner tries it (navigation with the lower rear gondolas, throwing, size).
+- **Cargo and propellers added (2026-12-28)** on the owner's request, see "Cargo and propellers" below.
 - **Slice 0:** treated as done by the owner (2026-12-26); the two-person playtest is still to come.
 - **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1", plus the requested crew room toys (vending machine, carrying, drinking, throwing, catching). Waiting for the next playtest.
 - **History and reasons:** `docs/design/DECISION_LOG.md` records every request, decision and lesson learned (planning and implementation).
@@ -53,6 +54,15 @@
 - `MissionView` lets the deck camera follow the engineer. `CrewToken` brakes tokens on the host when they land.
 - Self-tested: EditMode 147/147, PlayMode 29/29 (new: floor below every place to stand, throws from the railing onto each working gondola, a repaired fourth gondola and an 8-socket gun over the network). A character walked to all crates, levers and sockets with stick input, 48 of 48 points. Two processes (Editor = pilot host, dev build = engineer, direct connection): the engineer built `LALAL` and threw a token across the gap onto the catwalk, requests sent from the client by script, not by key presses.
 - **Not tried:** a human playing it; whether the size, the ramps and the throwing work in practice.
+
+## Cargo and propellers (2026-12-28)
+
+- **Cargo:** `PilotSim` lets crates drift down (own random sequence, waves unchanged) and reports `CargoCaught` → `MissionLink.ReportCargoCaught` → host spawns `PF_Battery` above the stern (`CrewSession.HostDropBattery`). Batteries are carried like cans (`CanSupply`), `MachineRoom` takes them in, `MissionLink.Batteries` counts them for the whole session. Nothing spends them yet.
+- **Propellers:** rows 4 and 5 of `Loadout` (after the slots), up to 4 sockets each, 3 at the start; same sockets, swapping, spilling and replication as the guns. What the tokens do is only in `PropellerBonus`, so another use replaces that one file and its calls in `PilotSim`.
+- Players start and come back between the deckhouse and the stern deck, so the landing place stays free. `LandingBrake` (from `CrewToken`) also brakes batteries.
+- Self-tested: tests below; in the Editor a character picked up a battery, delivered it, reached all six propeller sockets and inserted a token, all with controller input. Host and clients run in one process in the network tests; no separate two-process run for this change.
+- **Not tried:** a human playing it; how risky catching cargo is; balance with bonuses (the bot numbers in `OPEN_QUESTIONS.md` are without propeller tokens).
+- Assumptions: a battery that falls overboard, or is not delivered when the mission ends, is lost. A lost mission does not cost stored batteries.
 
 ## Self-test log (Editor host + development build client, driven through the Pipeline)
 
@@ -173,8 +183,8 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 
 ## Test status (last run)
 
-- EditMode: 146/146 passed (`Kadenz.Tests.EditMode`), last run 2026-12-26.
-- PlayMode: 21/21 passed (`Kadenz.Tests.PlayMode`), last run 2026-12-26. `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
+- EditMode: 151/151 passed (`Kadenz.Tests.EditMode`), last run 2026-12-28.
+- PlayMode: 31/31 passed (`Kadenz.Tests.PlayMode`), last run 2026-12-28. `ThrownCan_CaughtWithEmptyHands_EndsUpInHand` was flaky on frame hitches (fixed delay before the catch press); it now presses when the can is close.
 - Console clean (0 errors, 0 warnings). Release and development Windows builds succeed with 0 errors/warnings.
 
 ## Acceptance criteria (spec §2) — how each was checked

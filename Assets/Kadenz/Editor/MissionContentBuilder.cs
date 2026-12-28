@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 namespace Kadenz.Editor
 {
     /// <summary>
-    /// Mission part of the content: token prefab and the airship scene with the engineering deck, the pilot's
+    /// Mission part of the content: token and battery prefabs and the airship scene with the engineering deck, the pilot's
     /// field and the ground below both.
     /// </summary>
     public static partial class ContentBuilder
@@ -20,6 +20,7 @@ namespace Kadenz.Editor
         public const string PilotFieldLayerName = "PilotField";
         public const string GroundLayerName = "Ground";
         public const string TokenPrefabPath = PrefabDir + "/PF_Token.prefab";
+        public const string BatteryPrefabPath = PrefabDir + "/PF_Battery.prefab";
 
         private const float GroundY = -12f;
 
@@ -33,6 +34,7 @@ namespace Kadenz.Editor
             Material(lit, "M_Rammer", new Color(0.25f, 0.25f, 0.32f));
             Material(lit, "M_Iron", new Color(0.50f, 0.50f, 0.49f));
             Material(lit, "M_Gun", new Color(0.33f, 0.37f, 0.40f));
+            Material(lit, "M_Battery", new Color(0.25f, 0.90f, 0.75f));
             Material(lit, "M_Glow", new Color(1f, 0.55f, 0.15f));
             var shield = Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"), "M_Shield", new Color(0.4f, 0.75f, 1f, 0.35f));
             MakeTransparent(shield);
@@ -65,10 +67,30 @@ namespace Kadenz.Editor
             var (root, prop, collider, visual) = SmallPropRoot("PF_Token", size * 0.55f, size, 0.4f);
             var face = BuildTokenFace(visual.transform, new Vector3(0f, size * 0.5f, 0f), size);
             AddCanParts(root, prop, collider, visual);
+            root.AddComponent<LandingBrake>();
             var token = root.AddComponent<CrewToken>();
             Assign(token, "_face", face);
             Assign(token, "_library", tuning.Library);
             return SavePrefab(root, TokenPrefabPath);
+        }
+
+        /// <summary>Caught by the pilot, lands on the stern deck: a glowing cell between two brass caps.</summary>
+        private static GameObject BuildBatteryPrefab()
+        {
+            const float radius = 0.2f;
+            const float height = 0.5f;
+            var (root, prop, collider, visual) = SmallPropRoot("PF_Battery", radius, height, 0.8f);
+            void Part(string name, float y, float width, float length, string material) =>
+                Primitive(PrimitiveType.Cylinder, name, visual.transform, new Vector3(0f, y, 0f), new Vector3(width, length * 0.5f, width), Mat(material), collider: false);
+            Part("SM_Cell", height * 0.5f, radius * 1.7f, height, "M_Battery");
+            Part("SM_CapBottom", 0.05f, radius * 2f, 0.1f, "M_Brass");
+            Part("SM_CapTop", height - 0.05f, radius * 2f, 0.1f, "M_Brass");
+            Part("SM_Pole", height + 0.03f, radius * 0.8f, 0.07f, "M_Dark");
+            AddCanParts(root, prop, collider, visual);
+            Assign(root.GetComponent<Can>(), "_displayName", "Battery");
+            root.AddComponent<LandingBrake>();
+            root.AddComponent<CrewBattery>();
+            return SavePrefab(root, BatteryPrefabPath);
         }
 
         // ---------- scene ----------
@@ -164,8 +186,15 @@ namespace Kadenz.Editor
             var blast = Template("Blast", field.transform);
             Primitive(PrimitiveType.Sphere, "SM_Blast", blast, Vector3.zero, Vector3.one, Mat("M_Trail"), collider: false);
 
+            // A crate below a small balloon, in the colour of the battery the engineers get.
+            var cargo = Template("Cargo", field.transform);
+            Primitive(PrimitiveType.Cube, "SM_Crate", cargo, Vector3.zero, new Vector3(0.85f, 0.4f, 0.85f), Mat("M_Prop"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_BandX", cargo, new Vector3(0f, 0.01f, 0f), new Vector3(0.9f, 0.42f, 0.14f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Cube, "SM_BandZ", cargo, new Vector3(0f, 0.01f, 0f), new Vector3(0.14f, 0.42f, 0.9f), Mat("M_Brass"), collider: false);
+            Primitive(PrimitiveType.Sphere, "SM_Balloon", cargo, new Vector3(0f, 0.5f, 0f), Vector3.one * 0.6f, Mat("M_Battery"), collider: false);
+
             foreach (var renderer in field.GetComponentsInChildren<Renderer>(true)) renderer.shadowCastingMode = ShadowCastingMode.Off;
-            foreach (var template in new[] { drifter, shooter, rammer, shot, blast }) template.gameObject.SetActive(false);
+            foreach (var template in new[] { drifter, shooter, rammer, shot, blast, cargo }) template.gameObject.SetActive(false);
 
             Assign(view, "_ship", ship.transform);
             Assign(view, "_shipLook", look);
@@ -173,6 +202,7 @@ namespace Kadenz.Editor
             AssignArray(view, "_enemyTemplates", new Object[] { drifter.gameObject, shooter.gameObject, rammer.gameObject });
             Assign(view, "_shotTemplate", shot.gameObject);
             Assign(view, "_blastTemplate", blast.gameObject);
+            Assign(view, "_cargoTemplate", cargo.gameObject);
             return view;
         }
 

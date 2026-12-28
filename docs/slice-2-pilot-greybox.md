@@ -92,6 +92,7 @@ Upgrades must be known before the shots leave, so the resolver first collects al
 The owner's goal was extended while implementing: the engineer gets a **walkable deck** instead of a debug panel.
 
 - **Engineering deck** (redesigned 2026-12-28 from the owner's sketch, replacing three parallel bridges): a hull-shaped main deck with a deckhouse and crates, and four gun gondolas, one per slot, with a trigger lever each. The fourth is out of order until an upgrade exists. Tokens are carried, thrown and caught like cans. All players except the pilot are there.
+- **Cargo and propellers** (added 2026-12-28): crates the pilot catches become batteries on the stern deck; two propellers take tokens for constant bonuses.
 - **Token loss:** hits throw tokens out of the guns (planned for slice 3).
 - **No loadout presets.** Endless energy and invincibility are in the Cheat Console on the pilot's machine.
 - **No revision number:** the activation report carries the sequence itself.

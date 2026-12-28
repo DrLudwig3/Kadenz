@@ -34,51 +34,73 @@ namespace Kadenz.Core.Sequences
         public int Sockets = 6;
     }
 
+    /// <summary>The sockets of one propeller at the start.</summary>
+    [Serializable]
+    public sealed class PropellerSlotConfig
+    {
+        public string Tokens = "";
+        /// <summary>0 = this propeller takes no tokens.</summary>
+        public int Sockets = 3;
+    }
+
     /// <summary>
-    /// The slots of the ship, one per gondola: each has a trigger and a row of token sockets. Active and passive
-    /// triggers share the slots, and a trigger is in at most one of them. How many slots there are and how many
-    /// sockets each has comes from the start loadout, so a ship can have more of both.
+    /// The rows of token sockets on the ship. First the slots, one per gondola: each has a trigger, and a trigger
+    /// is in at most one of them. Then the propellers, which have no trigger. How many slots there are and how
+    /// many sockets each row has comes from the start values, so a ship can have more of both.
     /// </summary>
     public sealed class Loadout
     {
         public const int MaxSlots = 4;
         public const int MaxSockets = 8;
+        public const int Propellers = 2;
+        public const int MaxPropellerSockets = 4;
+        /// <summary>Slots and propellers; the propellers follow the slots.</summary>
+        public const int Rows = MaxSlots + Propellers;
 
         private static readonly TriggerKind[] s_allTriggers = (TriggerKind[])Enum.GetValues(typeof(TriggerKind));
 
         private readonly char[][] _sockets;
         private readonly TriggerKind[] _triggers;
 
-        public Loadout(IReadOnlyList<SlotConfig> start)
+        public Loadout(IReadOnlyList<SlotConfig> start, IReadOnlyList<PropellerSlotConfig> propellers = null)
         {
             if (start.Count < 1 || start.Count > MaxSlots) throw new ArgumentException($"A loadout has 1 to {MaxSlots} slots.");
-            _sockets = new char[start.Count][];
+            if (propellers != null && propellers.Count > Propellers) throw new ArgumentException($"A ship has {Propellers} propellers.");
+            _sockets = new char[Rows][];
+            for (var row = 0; row < Rows; row++) _sockets[row] = Array.Empty<char>();
             _triggers = new TriggerKind[start.Count];
             for (var slot = 0; slot < start.Count; slot++)
             {
                 _triggers[slot] = start[slot].Trigger;
-                var tokens = start[slot].Tokens;
-                var sockets = start[slot].Sockets;
-                if (sockets < 1 || sockets > MaxSockets) throw new ArgumentException($"Slot {slot} needs 1 to {MaxSockets} sockets.");
-                if (tokens.Length > sockets) throw new ArgumentException($"Slot {slot} has more than {sockets} tokens.");
-                _sockets[slot] = tokens.PadRight(sockets, TokenDefinition.Empty).ToCharArray();
+                if (start[slot].Sockets < 1) throw new ArgumentException($"Slot {slot} needs at least one socket.");
+                _sockets[slot] = Fill($"Slot {slot}", start[slot].Tokens, start[slot].Sockets, MaxSockets);
             }
+            for (var i = 0; propellers != null && i < propellers.Count; i++)
+                _sockets[MaxSlots + i] = Fill($"Propeller {i}", propellers[i].Tokens, propellers[i].Sockets, MaxPropellerSockets);
         }
 
-        public int SlotCount => _sockets.Length;
+        private static char[] Fill(string what, string tokens, int sockets, int most)
+        {
+            if (sockets < 0 || sockets > most) throw new ArgumentException($"{what} has {sockets} sockets, at most {most} are possible.");
+            if (tokens.Length > sockets) throw new ArgumentException($"{what} has more than {sockets} tokens.");
+            return tokens.PadRight(sockets, TokenDefinition.Empty).ToCharArray();
+        }
+
+        /// <summary>Slots that work.</summary>
+        public int SlotCount => _triggers.Length;
 
         public TriggerKind TriggerOf(int slot) => _triggers[slot];
 
-        /// <summary>The master sequence, one character per socket, <see cref="TokenDefinition.Empty"/> for gaps.</summary>
-        public string TokensOf(int slot) => new string(_sockets[slot]);
+        /// <summary>One character per socket, <see cref="TokenDefinition.Empty"/> for gaps; empty for a slot that is out of order.</summary>
+        public string TokensOf(int row) => new string(_sockets[row]);
 
-        public char TokenAt(int slot, int socket) => _sockets[slot][socket];
+        public char TokenAt(int row, int socket) => _sockets[row][socket];
 
         /// <summary>Puts <paramref name="token"/> (or Empty) into a socket and returns what was in it.</summary>
-        public char Exchange(int slot, int socket, char token)
+        public char Exchange(int row, int socket, char token)
         {
-            var previous = _sockets[slot][socket];
-            _sockets[slot][socket] = token;
+            var previous = _sockets[row][socket];
+            _sockets[row][socket] = token;
             return previous;
         }
 
@@ -94,21 +116,21 @@ namespace Kadenz.Core.Sequences
         }
 
         /// <summary>A hit shakes a token loose: removes a random one. False when every socket is empty.</summary>
-        public bool TryKnockOut(ref Rng random, out int slot, out int socket, out char token)
+        public bool TryKnockOut(ref Rng random, out int row, out int socket, out char token)
         {
             var filled = 0;
-            for (var i = 0; i < SlotCount; i++) filled += SequenceMatcher.TokenCount(TokensOf(i));
-            slot = socket = 0;
+            for (var i = 0; i < Rows; i++) filled += SequenceMatcher.TokenCount(TokensOf(i));
+            row = socket = 0;
             token = TokenDefinition.Empty;
             if (filled == 0) return false;
 
             var pick = random.Range(0, filled);
-            for (slot = 0; slot < SlotCount; slot++)
+            for (row = 0; row < Rows; row++)
             {
-                for (socket = 0; socket < _sockets[slot].Length; socket++)
+                for (socket = 0; socket < _sockets[row].Length; socket++)
                 {
-                    if (_sockets[slot][socket] == TokenDefinition.Empty || pick-- > 0) continue;
-                    token = Exchange(slot, socket, TokenDefinition.Empty);
+                    if (_sockets[row][socket] == TokenDefinition.Empty || pick-- > 0) continue;
+                    token = Exchange(row, socket, TokenDefinition.Empty);
                     return true;
                 }
             }

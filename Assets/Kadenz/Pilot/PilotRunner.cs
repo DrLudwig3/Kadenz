@@ -32,6 +32,7 @@ namespace Kadenz.Pilot
             // Until the first loadout has arrived the simulation uses the start loadout.
             for (var slot = 0; _link.HasLoadout && slot < Loadout.MaxSlots; slot++)
                 Sim.SetSlot(slot, _link.TriggerOf(slot), _link.TokensOf(slot));
+            for (var i = 0; _link.HasLoadout && i < Loadout.Propellers; i++) Sim.SetPropeller(i, _link.PropellerTokensOf(i));
 
             var wasFlying = Sim.Outcome == MissionOutcome.Flying;
             for (var left = deltaTime; left > 0f; left -= MaxStep)
@@ -39,6 +40,7 @@ namespace Kadenz.Pilot
                 Sim.Tick(left < MaxStep ? left : MaxStep, input);
                 foreach (var fired in Sim.Fired) _link.ReportFired(fired.Slot, fired.Tokens, fired.FizzledMask);
                 foreach (var hit in Sim.Hits) _link.ReportHit(hit.Absorbed);
+                for (var i = 0; i < Sim.CargoCaught; i++) _link.ReportCargoCaught();
                 Stepped?.Invoke();
             }
 

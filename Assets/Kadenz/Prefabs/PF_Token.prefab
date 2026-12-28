@@ -49,6 +49,7 @@ GameObject:
   - component: {fileID: 3910262762743555718}
   - component: {fileID: 3667887457860305979}
   - component: {fileID: 4600387782616247674}
+  - component: {fileID: 2375620354498607000}
   - component: {fileID: 9088679043502998668}
   m_Layer: 9
   m_Name: PF_Token
@@ -114,7 +115,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2394149930
+  GlobalObjectIdHash: 3602260187
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -240,6 +241,21 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   _can: {fileID: 3667887457860305979}
   _prop: {fileID: 3910262762743555718}
+--- !u!114 &2375620354498607000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1564913375068930758}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b8845e47f837f48a5b15762604e74b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Kadenz.Net::Kadenz.Net.LandingBrake
+  ShowTopMostFoldoutHeaderGroup: 1
+  _landingSpeed: 0.6
+  _groundBraking: 6
 --- !u!114 &9088679043502998668
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -253,8 +269,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Kadenz.Net::Kadenz.Net.CrewToken
   ShowTopMostFoldoutHeaderGroup: 1
-  _landingSpeed: 0.6
-  _groundBraking: 6
   _face: {fileID: 7392077940378557601}
   _library: {fileID: 11400000, guid: 0a1b5afe02ba7b243b5ba8adcf8c3ae0, type: 2}
 --- !u!1 &1565604970917353051

@@ -107,6 +107,24 @@ namespace Kadenz.Tests.EditMode
         });
 
         [Test]
+        public void Loadout_PropellersAreRowsAfterTheSlots_WithTheirOwnSocketCount()
+        {
+            var loadout = new Loadout(new[] { new SlotConfig { Tokens = "" } }, new[]
+            {
+                new PropellerSlotConfig { Tokens = "L", Sockets = 4 }, new PropellerSlotConfig { Sockets = 0 },
+            });
+            Assert.That(loadout.TokensOf(1), Is.Empty, "a slot that is out of order");
+            Assert.That(loadout.TokensOf(Loadout.MaxSlots), Is.EqualTo("L..."));
+            Assert.That(loadout.TokensOf(Loadout.MaxSlots + 1), Is.Empty);
+            loadout.Exchange(Loadout.MaxSlots, 3, 'A');
+            Assert.That(loadout.TokensOf(Loadout.MaxSlots), Is.EqualTo("L..A"));
+            var random = new Rng(1);
+            Assert.That(loadout.TryKnockOut(ref random, out var row, out _, out _), Is.True);
+            Assert.That(row, Is.EqualTo(Loadout.MaxSlots), "hits shake propellers too");
+            Assert.Throws<System.ArgumentException>(() => new Loadout(new[] { new SlotConfig() }, new[] { new PropellerSlotConfig { Sockets = 5 } }));
+        }
+
+        [Test]
         public void Loadout_Exchange_ReturnsWhatWasInTheSocket()
         {
             var loadout = NewLoadout();

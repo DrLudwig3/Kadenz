@@ -53,8 +53,9 @@ namespace Kadenz.Editor
             var trash = BuildTrashPrefab();
             var missionTuning = MissionAssets.EnsureTuning();
             var token = BuildTokenPrefab(missionTuning);
-            var session = BuildSessionPrefab(can, trash, token, missionTuning);
-            var networkManager = BuildNetworkManagerPrefab(player, session, can, trash, token);
+            var battery = BuildBatteryPrefab();
+            var session = BuildSessionPrefab(can, trash, token, battery, missionTuning);
+            var networkManager = BuildNetworkManagerPrefab(player, session, can, trash, token, battery);
             BuildBootScene(networkManager);
             BuildCrewRoomScene();
             BuildMissionScene(missionTuning);
@@ -357,7 +358,7 @@ namespace Kadenz.Editor
             return SavePrefab(root, TrashPrefabPath);
         }
 
-        private static GameObject BuildSessionPrefab(GameObject can, GameObject trash, GameObject token, MissionTuning missionTuning)
+        private static GameObject BuildSessionPrefab(GameObject can, GameObject trash, GameObject token, GameObject battery, MissionTuning missionTuning)
         {
             var root = new GameObject("PF_CrewSession");
             root.AddComponent<NetworkObject>();
@@ -366,13 +367,14 @@ namespace Kadenz.Editor
             var session = root.AddComponent<CrewSession>();
             Assign(session, "_mission", mission);
             Assign(session, "_tokenPrefab", token.GetComponent<NetworkObject>());
+            Assign(session, "_batteryPrefab", battery.GetComponent<NetworkObject>());
             Assign(session, "_tuning", ProjectAssets.EnsureTuning());
             Assign(session, "_canPrefab", can.GetComponent<NetworkObject>());
             Assign(session, "_trashPrefab", trash.GetComponent<NetworkObject>());
             return SavePrefab(root, SessionPrefabPath);
         }
 
-        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can, GameObject trash, GameObject token)
+        private static GameObject BuildNetworkManagerPrefab(GameObject player, GameObject session, GameObject can, GameObject trash, GameObject token, GameObject battery)
         {
             var root = new GameObject("PF_NetworkManager");
             var networkManager = root.AddComponent<NetworkManager>();
@@ -389,7 +391,7 @@ namespace Kadenz.Editor
                 ConnectionApproval = true,
                 TickRate = 60,
             };
-            var prefabs = EnsurePrefabList(player, session, can, trash, token);
+            var prefabs = EnsurePrefabList(player, session, can, trash, token, battery);
             networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabs);
 
             Assign(connection, "_networkManager", networkManager);

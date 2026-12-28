@@ -3,9 +3,10 @@ using UnityEngine;
 
 namespace Kadenz.Hub
 {
-    /// <summary>One place for a token in the niche of a gondola. The host decides what is in it.</summary>
+    /// <summary>One place for a token in a gondola or a propeller. The host decides what is in it.</summary>
     public sealed class TokenSocket : Interactable
     {
+        [Tooltip("Row of the loadout: a slot, or a propeller after the slots.")]
         [SerializeField] private int _slot;
         [SerializeField] private int _socket;
         [SerializeField] private TokenFace _face;

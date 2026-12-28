@@ -57,6 +57,17 @@ MonoBehaviour:
     - Trigger: 4
       Tokens: RGL
       Sockets: 6
+    StartPropellers:
+    - Tokens: 
+      Sockets: 3
+    - Tokens: 
+      Sockets: 3
+    Propellers:
+      SpeedPerToken: 0.05
+      DamagePerToken: 0.05
+      ShieldSeconds: 20
+      ShieldDuration: 3
+      EnergySeconds: 15
     MissionSeconds: 180
     ScrollSpeed: 5
     FirstSpawnAfter: 3
@@ -94,9 +105,15 @@ MonoBehaviour:
       FireInterval: 2.2
       ShotSpeed: 5
       ShotDamage: 1
+    Cargo:
+      FirstAfter: 12
+      Interval: 20
+      Speed: 2
+      Radius: 0.6
   MaxLooseTokens: 24
   HitsPerLostToken: 2
   KnockOutSpeed: 0.8
   KnockOutLift: 2.4
+  BatteryScatter: 0.8
   StatusRate: 10
   ResultSeconds: 5

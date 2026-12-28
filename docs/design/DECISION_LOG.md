@@ -230,6 +230,8 @@ The design export from the separate planning conversation (concept, implementati
 | Rear gondolas hang **lower**, so no gun blocks another | Owner's idea of using height; higher is out of throwing range |
 | **All four gondolas exist from the start, one is out of order;** a new slot = repairing it | A missing gondola always looked broken, so it now is |
 | Gondolas are **guns, not engines;** the niche is the loading chamber, tokens are ammunition; narrow iron catwalk without railing | Owner: function was unclear, and they felt too big |
+| **Pilot catches crates; a battery lands on the round stern deck** and is carried to the machine room, as currency for later upgrades | Owner: gives both seats a shared goal. Direct upgrades would be too strong, rare tokens were rejected |
+| **Two propellers beside the stern take several tokens each** and work without a trigger | Owner; what they do is a placeholder, their use will change |
 
 ## Lessons learned (technical)
 

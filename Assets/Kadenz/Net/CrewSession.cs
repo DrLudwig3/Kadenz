@@ -21,6 +21,7 @@ namespace Kadenz.Net
         [SerializeField] private NetworkObject _canPrefab;
         [SerializeField] private NetworkObject _trashPrefab;
         [SerializeField] private NetworkObject _tokenPrefab;
+        [SerializeField] private NetworkObject _batteryPrefab;
         [SerializeField] private MissionLink _mission;
 
         private readonly NetworkVariable<FlowState> _state = new NetworkVariable<FlowState>(FlowState.Idle);
@@ -101,6 +102,7 @@ namespace Kadenz.Net
         internal int LiveCans => _cans?.LiveCount ?? 0;
         internal int LiveTrash => _cans?.TrashCount ?? 0;
         internal int LiveTokens => _cans?.TokenCount ?? 0;
+        internal int LiveBatteries => _cans?.BatteryCount ?? 0;
 
         /// <summary>Tests only: the test loads the scenes itself and reports them.</summary>
         internal bool SkipSceneLoads { get; set; }
@@ -118,7 +120,7 @@ namespace Kadenz.Net
             _flow = new HubFlow(_slots, _tuning.ToFlowConfig());
             _zoneTracker = new ZoneTracker(_slots);
             _referee = new BumpReferee(_tuning);
-            _cans = new CanSupply(NetworkManager, _canPrefab, _trashPrefab, _tokenPrefab, _tuning, _mission.Tuning.MaxLooseTokens);
+            _cans = new CanSupply(NetworkManager, _canPrefab, _trashPrefab, _tokenPrefab, _batteryPrefab, _tuning, _mission.Tuning.MaxLooseTokens);
             _flow.StateChanged += OnFlowStateChanged;
             NetworkManager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
 
@@ -194,6 +196,9 @@ namespace Kadenz.Net
                 case VendingMachine machine: _cans.Dispense(machine, player, Time.timeAsDouble); break;
                 case TokenSocket socket: UseSocket(player, socket); break;
                 case TokenCrate crate: UseCrate(player, crate); break;
+                case MachineRoom _:
+                    if (_cans.TakeBattery(player)) _mission.HostStoreBattery();
+                    break;
                 case TriggerSwitch trigger: _mission.HostCycleTrigger(trigger.Slot); break;
                 default: target.HandleInteractOnHost(player.PlayerId); break;
             }
@@ -224,6 +229,16 @@ namespace Kadenz.Net
             var from = deck.SocketAt(slot, socket);
             var direction = from.Outward + Vector3.Cross(Vector3.up, from.Outward) * Random.Range(-0.4f, 0.4f);
             _cans.SpillToken(token, from.TokenPosition, direction * _mission.Tuning.KnockOutSpeed + Vector3.up * _mission.Tuning.KnockOutLift);
+        }
+
+        /// <summary>Host: the pilot caught a crate; its battery comes down on the stern deck. False outside a mission.</summary>
+        internal bool HostDropBattery()
+        {
+            var deck = EngineeringDeck.Active;
+            if (deck == null || !InMission) return false;
+            var aside = Random.insideUnitCircle * _mission.Tuning.BatteryScatter;
+            _cans.DropBattery(deck.CargoDrop + new Vector3(aside.x, 0f, aside.y));
+            return true;
         }
 
         // ---------- carrying cans ----------

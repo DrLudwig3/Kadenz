@@ -315,13 +315,19 @@ namespace Kadenz.Net
         /// Owner: finds what Interact would do right now (pick up the nearest loose can, or use the nearest
         /// interactable), shows the matching button prompts for this player only, and handles the buttons.
         /// </summary>
+        /// <summary>Carries something that can be drunk.</summary>
+        public bool CarriesDrink => IsCarrying && CarriedToken == null && !CarriesBattery;
+
+        private bool CarriesBattery =>
+            IsCarrying && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_carried.Value, out var item) && item.TryGetComponent(out CrewBattery _);
+
         private void UpdateInteraction()
         {
             var room = CrewRoom.Active;
             if (room == null) return;
 
             var position = transform.position;
-            var hands = new HandContent(IsCarrying, CarriedToken);
+            var hands = new HandContent(IsCarrying, CarriedToken, CarriesBattery);
             // While a can is about to arrive only the catch counts; a prompt would also cover the can.
             var interactable = CanCatchNow ? null : room.FindNearestInteractable(position, Tuning.InteractRange, hands);
             var interactableDistance = interactable != null ? FlatDistance(interactable.AnchorPosition, position) : float.MaxValue;

@@ -23,11 +23,13 @@ namespace Kadenz.Pilot
         [SerializeField] private GameObject[] _enemyTemplates;
         [SerializeField] private GameObject _shotTemplate;
         [SerializeField] private GameObject _blastTemplate;
+        [SerializeField] private GameObject _cargoTemplate;
 
         private readonly List<Pool> _enemies = new List<Pool>();
         private readonly List<(Blast blast, float left)> _activeBlasts = new List<(Blast, float)>();
         private Pool _shots;
         private Pool _blasts;
+        private Pool _cargo;
 
         /// <summary>Copies of a template; the first n are shown. A hit tints the first renderer of a copy.</summary>
         private sealed class Pool
@@ -68,6 +70,7 @@ namespace Kadenz.Pilot
             foreach (var template in _enemyTemplates) _enemies.Add(new Pool(template));
             _shots = new Pool(_shotTemplate);
             _blasts = new Pool(_blastTemplate);
+            _cargo = new Pool(_cargoTemplate);
         }
 
         public void AddBlasts(IReadOnlyList<Blast> blasts)
@@ -75,11 +78,11 @@ namespace Kadenz.Pilot
             foreach (var blast in blasts) _activeBlasts.Add((blast, BlastTime));
         }
 
-        public void Show(PilotSim sim, float shipSpeed)
+        public void Show(PilotSim sim, PilotConfig config)
         {
             _ship.localPosition = new Vector3(sim.ShipPosition.X, 0f, sim.ShipPosition.Z);
             // Leans into turns; the ship itself always faces forward.
-            _ship.localRotation = Quaternion.Euler(0f, 0f, -MaxBankDegrees * sim.ShipVelocity.X / shipSpeed);
+            _ship.localRotation = Quaternion.Euler(0f, 0f, -MaxBankDegrees * sim.ShipVelocity.X / config.ShipSpeed);
             var blinking = sim.IsInvulnerable && Mathf.Repeat(Time.time, 0.16f) < 0.07f;
             _shipLook.SetActive(sim.Outcome != MissionOutcome.ShipLost && !blinking);
             _shield.SetActive(sim.ShieldTime > 0f);
@@ -88,6 +91,10 @@ namespace Kadenz.Pilot
             foreach (var enemy in sim.Enemies)
                 _enemies[(int)enemy.Config.Kind].Next(enemy.Position, enemy.Config.Radius * 2f, enemy.HitFlash > 0f ? Color.white : (Color?)null);
             foreach (var pool in _enemies) pool.End();
+
+            _cargo.Begin();
+            foreach (var crate in sim.Cargo) _cargo.Next(crate, config.Cargo.Radius * 2f, null);
+            _cargo.End();
 
             _shots.Begin();
             foreach (var shot in sim.Shots) PlaceShot(shot, shot.BlastRadius > 0f ? s_shellColor : s_shotColor, 2.2f);

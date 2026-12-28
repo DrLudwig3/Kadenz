@@ -103,8 +103,16 @@ namespace Kadenz.Core.Pilot
         private readonly List<SlotFired> _fired = new List<SlotFired>();
         private readonly List<ShipHit> _hits = new List<ShipHit>();
         private readonly List<Blast> _blasts = new List<Blast>();
+        private readonly List<Vec2> _cargo = new List<Vec2>();
+        private readonly string[] _propellerTokens = new string[Loadout.Propellers];
+        private readonly PropellerBonus[] _propellers = new PropellerBonus[Loadout.Propellers];
 
         private Rng _random;
+        // Its own sequence, so cargo does not change the waves of a seed.
+        private Rng _cargoRandom;
+        private float _cargoTimer;
+        private float _propellerShield;
+        private float _propellerEnergy;
         private Vec2 _shipVelocity;
         private float _invulnerable;
         private float _spawnTimer;
@@ -118,6 +126,8 @@ namespace Kadenz.Core.Pilot
             _library = library;
             _random = new Rng(seed);
             _spawnTimer = config.FirstSpawnAfter;
+            _cargoRandom = new Rng(unchecked(seed * 31 + 17));
+            _cargoTimer = config.Cargo.FirstAfter;
             Hull = config.Hull;
             Energy = config.StartEnergy;
             ShipPosition = new Vec2(0f, -config.FieldHalfDepth * 0.6f);
@@ -127,6 +137,8 @@ namespace Kadenz.Core.Pilot
                 if (slot < config.StartLoadout.Length) SetSlot(slot, config.StartLoadout[slot].Trigger, config.StartLoadout[slot].Tokens);
                 else SetSlot(slot, default, "");
             }
+            for (var i = 0; i < Loadout.Propellers; i++)
+                SetPropeller(i, i < config.StartPropellers.Length ? config.StartPropellers[i].Tokens : "");
         }
 
         public Vec2 ShipPosition { get; private set; }
@@ -143,11 +155,14 @@ namespace Kadenz.Core.Pilot
         public IReadOnlyList<Shot> Shots => _shots;
         public IReadOnlyList<Shot> EnemyShots => _enemyShots;
         public IReadOnlyList<Enemy> Enemies => _enemies;
+        /// <summary>Where the crates are that can be caught.</summary>
+        public IReadOnlyList<Vec2> Cargo => _cargo;
 
         // What happened in the last tick.
         public IReadOnlyList<SlotFired> Fired => _fired;
         public IReadOnlyList<ShipHit> Hits => _hits;
         public IReadOnlyList<Blast> Blasts => _blasts;
+        public int CargoCaught { get; private set; }
 
         // Debug switches.
         public bool EndlessEnergy { get; set; }
@@ -166,6 +181,16 @@ namespace Kadenz.Core.Pilot
             _triggers[slot] = trigger;
             _tokens[slot] = tokens;
         }
+
+        /// <summary>Takes effect at once.</summary>
+        public void SetPropeller(int index, string tokens)
+        {
+            if (_propellerTokens[index] == tokens) return;
+            _propellerTokens[index] = tokens;
+            _propellers[index] = PropellerBonus.Of(_config.Propellers, _library, tokens);
+        }
+
+        internal void AddCargo(Vec2 position) => _cargo.Add(position);
 
         internal void AddEnemy(EnemyConfig config, Vec2 position) => _enemies.Add(new Enemy
         {
@@ -186,12 +211,15 @@ namespace Kadenz.Core.Pilot
             _fired.Clear();
             _hits.Clear();
             _blasts.Clear();
+            CargoCaught = 0;
             if (Outcome != MissionOutcome.Flying) return;
 
             Elapsed += deltaTime;
             _invulnerable -= deltaTime;
             ShieldTime = Math.Max(0f, ShieldTime - deltaTime);
+            RunPropellers(deltaTime);
             MoveShip(deltaTime, input.Move);
+            MoveCargo(deltaTime);
             UpdateTriggers(deltaTime, input);
             MoveShots(deltaTime);
             MoveEnemies(deltaTime);
@@ -202,10 +230,54 @@ namespace Kadenz.Core.Pilot
             else if (Elapsed >= _config.MissionSeconds) Outcome = MissionOutcome.Arrived;
         }
 
+        private void RunPropellers(float deltaTime)
+        {
+            float shields = 0f, energy = 0f;
+            foreach (var propeller in _propellers)
+            {
+                shields += propeller.ShieldsPerSecond;
+                energy += propeller.EnergyPerSecond;
+            }
+            _propellerShield += shields * deltaTime;
+            if (_propellerShield >= 1f)
+            {
+                _propellerShield -= 1f;
+                ShieldTime = Math.Max(ShieldTime, _config.Propellers.ShieldDuration);
+            }
+            _propellerEnergy += energy * deltaTime;
+            if (_propellerEnergy < 1f) return;
+            _propellerEnergy -= 1f;
+            Energy = Math.Min(_config.MaxEnergy, Energy + 1);
+        }
+
+        private void MoveCargo(float deltaTime)
+        {
+            var cargo = _config.Cargo;
+            if (cargo.Interval > 0f)
+            {
+                _cargoTimer -= deltaTime;
+                if (_cargoTimer <= 0f)
+                {
+                    _cargoTimer += cargo.Interval;
+                    var width = _config.FieldHalfWidth - cargo.Radius;
+                    AddCargo(new Vec2(_cargoRandom.Range(-width, width), _config.FieldHalfDepth + _config.SpawnMargin));
+                }
+            }
+            for (var i = _cargo.Count - 1; i >= 0; i--)
+            {
+                _cargo[i] += new Vec2(0f, -cargo.Speed * deltaTime);
+                var caught = (_cargo[i] - ShipPosition).Length <= cargo.Radius + _config.ShipRadius;
+                if (caught) CargoCaught++;
+                if (caught || _cargo[i].Z < -_config.FieldHalfDepth - _config.SpawnMargin) _cargo.RemoveAt(i);
+            }
+        }
+
         private void MoveShip(float deltaTime, Vec2 move)
         {
+            var speed = _config.ShipSpeed;
+            foreach (var propeller in _propellers) speed += _config.ShipSpeed * propeller.Speed;
             if (move.Length > 1f) move = move.Normalized;
-            var change = move * _config.ShipSpeed - _shipVelocity;
+            var change = move * speed - _shipVelocity;
             var step = _config.ShipAcceleration * deltaTime;
             _shipVelocity += change.Length > step ? change.Normalized * step : change;
             var next = ShipPosition + _shipVelocity * deltaTime;
@@ -310,6 +382,8 @@ namespace Kadenz.Core.Pilot
         private void FireShots(int index, AbilityDefinition ability, float strength, float sideways)
         {
             var origin = ShipPosition + new Vec2(sideways, _config.ShipRadius);
+            var bonus = 1f;
+            foreach (var propeller in _propellers) bonus += propeller.Damage;
             for (var i = 0; i < ability.Count; i++)
             {
                 var angle = ability.Angle + (i - (ability.Count - 1) * 0.5f) * ability.Spread;
@@ -319,7 +393,7 @@ namespace Kadenz.Core.Pilot
                     Position = origin,
                     Velocity = new Vec2((float)Math.Sin(radians), (float)Math.Cos(radians)) * ability.Speed,
                     Radius = ability.Radius,
-                    Damage = ability.Damage * strength,
+                    Damage = ability.Damage * strength * bonus,
                     BlastRadius = ability.BlastRadius,
                     Ability = index,
                 });

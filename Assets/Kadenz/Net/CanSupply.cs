@@ -9,7 +9,7 @@ namespace Kadenz.Net
     /// <summary>
     /// Host-side: cans from vending machines (cooldown, cap on live cans; the oldest loose can goes when
     /// the cap is reached), carrying them, dropping them, and drinking them (the can becomes short-lived trash).
-    /// Tokens on the engineering deck are carried, dropped, thrown and caught the same way.
+    /// Tokens and batteries on the engineering deck are carried, dropped, thrown and caught the same way.
     /// </summary>
     internal sealed class CanSupply
     {
@@ -24,21 +24,24 @@ namespace Kadenz.Net
         private readonly NetworkObject _canPrefab;
         private readonly NetworkObject _trashPrefab;
         private readonly NetworkObject _tokenPrefab;
+        private readonly NetworkObject _batteryPrefab;
         private readonly int _maxLooseTokens;
         private readonly HubTuning _tuning;
         private readonly Dispenser _dispenser;
         private readonly ThrowCatch _throws;
         private readonly LinkedList<CrewCan> _live = new LinkedList<CrewCan>();
         private readonly LinkedList<CrewCan> _tokens = new LinkedList<CrewCan>();
+        private readonly LinkedList<CrewCan> _batteries = new LinkedList<CrewCan>();
         private readonly List<(NetworkObject trash, double despawnAt)> _trash = new List<(NetworkObject, double)>();
 
         public CanSupply(NetworkManager networkManager, NetworkObject canPrefab, NetworkObject trashPrefab, NetworkObject tokenPrefab,
-            HubTuning tuning, int maxLooseTokens)
+            NetworkObject batteryPrefab, HubTuning tuning, int maxLooseTokens)
         {
             _networkManager = networkManager;
             _canPrefab = canPrefab;
             _trashPrefab = trashPrefab;
             _tokenPrefab = tokenPrefab;
+            _batteryPrefab = batteryPrefab;
             _maxLooseTokens = maxLooseTokens;
             _tuning = tuning;
             _dispenser = new Dispenser(tuning.ToDispenserConfig());
@@ -56,6 +59,7 @@ namespace Kadenz.Net
 
         public int TrashCount => _trash.Count;
         public int TokenCount => _tokens.Count;
+        public int BatteryCount => _batteries.Count;
         public int FlyingCount => _throws.FlyingCount;
 
         // ---------- vending ----------
@@ -159,6 +163,24 @@ namespace Kadenz.Net
             return item;
         }
 
+        // ---------- batteries ----------
+
+        /// <summary>A battery falls from <paramref name="position"/>.</summary>
+        public void DropBattery(Vector3 position)
+        {
+            var instance = Object.Instantiate(_batteryPrefab, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            instance.SpawnWithOwnership(NetworkManager.ServerClientId);
+            _batteries.AddLast(instance.GetComponent<CrewCan>());
+        }
+
+        /// <summary>Takes the carried battery out of the game; false when the player carries none.</summary>
+        public bool TakeBattery(CrewPlayer player)
+        {
+            if (!TryGetCarried(player, out var item) || !_batteries.Contains(item)) return false;
+            Remove(item.NetworkObject);
+            return true;
+        }
+
         // ---------- carrying ----------
 
         public void PickUp(CrewPlayer player, ulong canObjectId)
@@ -260,7 +282,7 @@ namespace Kadenz.Net
         /// <summary>Drinks the carried can: it disappears and a crushed can is tossed away.</summary>
         public void Use(CrewPlayer player, double now)
         {
-            if (player.CarriedToken != null || !TryGetCarried(player, out var can)) return;
+            if (!TryGetCarried(player, out var can) || !_live.Contains(can)) return;
             var hand = player.HoldPoint.position;
             player.HostSetCarried(CrewPlayer.NothingCarried);
             can.HostSetHolder(CrewSession.NoPlayer);
@@ -302,6 +324,7 @@ namespace Kadenz.Net
 
             foreach (var can in _live) UpdateItem(can);
             foreach (var token in _tokens) UpdateItem(token);
+            foreach (var battery in _batteries) UpdateItem(battery);
 
             for (var i = _trash.Count - 1; i >= 0; i--)
             {
@@ -384,7 +407,7 @@ namespace Kadenz.Net
             var can = prop.GetComponent<CrewCan>();
             var isCan = can != null && _live.Remove(can);
             if (isCan) _dispenser.OnItemRemoved();
-            if (isCan || (can != null && _tokens.Remove(can)))
+            if (isCan || (can != null && (_tokens.Remove(can) || _batteries.Remove(can))))
             {
                 if (can.IsHeld)
                 {
@@ -402,9 +425,11 @@ namespace Kadenz.Net
         {
             foreach (var can in _live) DespawnItem(can != null ? can.NetworkObject : null);
             foreach (var token in _tokens) DespawnItem(token != null ? token.NetworkObject : null);
+            foreach (var battery in _batteries) DespawnItem(battery != null ? battery.NetworkObject : null);
             foreach (var (trash, _) in _trash) DespawnItem(trash);
             _live.Clear();
             _tokens.Clear();
+            _batteries.Clear();
             _trash.Clear();
             _dispenser.Clear();
             _throws.Clear();
@@ -420,7 +445,7 @@ namespace Kadenz.Net
             can = null;
             if (!_networkManager.SpawnManager.SpawnedObjects.TryGetValue(objectId, out var networkObject)) return false;
             can = networkObject.GetComponent<CrewCan>();
-            return can != null && (_live.Contains(can) || _tokens.Contains(can));
+            return can != null && (_live.Contains(can) || _tokens.Contains(can) || _batteries.Contains(can));
         }
 
         private bool TryGetCarried(CrewPlayer player, out CrewCan can)

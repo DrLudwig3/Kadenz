@@ -9,9 +9,11 @@ namespace Kadenz.Hub
         /// <summary>The carried token; only valid while <see cref="HasToken"/>.</summary>
         public readonly char Token;
         public readonly bool HasToken;
+        public readonly bool HasBattery;
 
-        public HandContent(bool isFull, char? token)
+        public HandContent(bool isFull, char? token, bool hasBattery = false)
         {
+            HasBattery = hasBattery;
             IsFull = isFull;
             HasToken = token.HasValue;
             Token = token ?? default;

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Kadenz.Content;
+using Kadenz.Core.Pilot;
 using Kadenz.Core.Sequences;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace Kadenz.Hub
     /// <summary>
     /// The gondolas of the ship, one per slot: shows the loadout the network layer hands in and lights up the
     /// tokens that fired. The length of a sequence is the size of the niche; the gondola
-    /// of a slot without sockets is out of order. <see cref="Active"/> is set while the mission scene is loaded.
+    /// of a slot without sockets is out of order. The propellers follow as further rows of sockets. <see cref="Active"/> is set while the mission scene is loaded.
     /// </summary>
     public sealed class EngineeringDeck : MonoBehaviour
     {
@@ -17,7 +18,7 @@ namespace Kadenz.Hub
         private static readonly Color s_fizzled = new Color(0.15f, 0.15f, 0.15f);
 
         [SerializeField] private MissionTuning _tuning;
-        [Tooltip("All sockets, slot by slot.")]
+        [Tooltip("All sockets, slot by slot; then the propellers, each with Loadout.MaxPropellerSockets.")]
         [SerializeField] private TokenSocket[] _sockets;
         [Tooltip("One sign per slot.")]
         [SerializeField] private TextMesh[] _signs;
@@ -29,7 +30,13 @@ namespace Kadenz.Hub
         [SerializeField] private GameObject[] _muzzleFlashes;
         [SerializeField, Min(0f)] private float _muzzleFlashTime = 0.12f;
 
-        private readonly string[] _shown = new string[Loadout.MaxSlots];
+        [Tooltip("Left and right of the stern.")]
+        [SerializeField] private Propeller[] _propellers;
+        [SerializeField] private MachineRoom _machineRoom;
+        [Tooltip("Batteries the pilot caught fall from here.")]
+        [SerializeField] private Transform _cargoDrop;
+
+        private readonly string[] _shown = new string[Loadout.Rows];
         private readonly TriggerKind[] _shownTriggers = new TriggerKind[Loadout.MaxSlots];
         private readonly float[] _flashLeft = new float[Loadout.MaxSlots];
         private readonly List<Activation> _matches = new List<Activation>();
@@ -53,7 +60,33 @@ namespace Kadenz.Hub
             }
         }
 
-        public TokenSocket SocketAt(int slot, int socket) => _sockets[slot * Loadout.MaxSockets + socket];
+        public Vector3 CargoDrop => _cargoDrop.position;
+
+        /// <summary>A socket of a slot, or of a propeller (rows from <see cref="Loadout.MaxSlots"/> on).</summary>
+        public TokenSocket SocketAt(int row, int socket) => row < Loadout.MaxSlots
+            ? _sockets[row * Loadout.MaxSockets + socket]
+            : _sockets[Loadout.MaxSlots * Loadout.MaxSockets + (row - Loadout.MaxSlots) * Loadout.MaxPropellerSockets + socket];
+
+        public void ShowBatteries(int count) => _machineRoom.Show(count);
+
+        public void ShowPropeller(int index, string tokens)
+        {
+            var row = Loadout.MaxSlots + index;
+            if (_shown[row] == tokens) return;
+            _shown[row] = tokens;
+            ShowSockets(row, tokens, Loadout.MaxPropellerSockets);
+            _propellers[index].Show(tokens, PropellerBonus.Of(_tuning.Pilot.Propellers, _tuning.Library.Library, tokens));
+        }
+
+        private void ShowSockets(int row, string tokens, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var socket = SocketAt(row, i);
+                socket.SetOpen(i < tokens.Length);
+                if (i < tokens.Length) socket.Show(tokens[i], _tuning.Library.ColorOf(tokens[i]));
+            }
+        }
 
         public void Show(int slot, TriggerKind trigger, string tokens)
         {
@@ -63,12 +96,7 @@ namespace Kadenz.Hub
             var works = tokens.Length > 0;
             _levers[slot].SetActive(works);
             _damage[slot].SetActive(!works);
-            for (var i = 0; i < Loadout.MaxSockets; i++)
-            {
-                var socket = SocketAt(slot, i);
-                socket.SetOpen(i < tokens.Length);
-                if (i < tokens.Length) socket.Show(tokens[i], _tuning.Library.ColorOf(tokens[i]));
-            }
+            ShowSockets(slot, tokens, Loadout.MaxSockets);
             if (!works) _signs[slot].text = "Out of order";
             else _signs[slot].text = $"{_tuning.Pilot.TriggerFor(trigger).Name}\n{AbilitySummary.Describe(_tuning.Library.Library, tokens)}";
         }
