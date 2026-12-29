@@ -13,7 +13,7 @@ Not needed for slice 0, but good to know: tokens are physical objects the engine
 1. **Crew room (hub):** neutral shared space. Everyone spawns here, can walk, dash, bump each other and (later) pick up and throw props. A map table (later) is where the next mission is chosen.
 2. **Launch:** two role zones, **engineer** at the engineering hatch and **pilot** at the cockpit lift. Players walk in and out freely. When both zones are occupied by two different players, a short visible countdown runs; if both are still in place at the end, both are transferred to their play areas.
 3. **Mission:** the pilot flies in the top-down field, engineers build on bridges over a ground that mirrors the pilot's view.
-4. **Back to the crew room:** rewards, next mission, a boss ends the run.
+4. **Back to the crew room:** choose the next, harder destination. Upgrades are chosen during missions and last until the ship is lost, which ends the run (planned: `slice-3-run-and-upgrades.md`). A boss may come later.
 
 ## Tone and style
 

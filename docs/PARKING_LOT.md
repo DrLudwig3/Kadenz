@@ -12,9 +12,9 @@
 
 | Topic | Note / current thinking | Relevant when |
 |---|---|---|
-| Map table: how the mission is chosen | Preferred (most fun): everyone picks a preference, one is chosen by weighted random; needs a clear on-screen display and a good transition into play mode. Simpler fallback: everyone can select, no vote/draw. Decision pending. | Map table becomes interactable (after slice 0) |
-| Mission length and number of missions per run | Open | Run structure / vertical slice |
-| Reward types and drafting rules | Open | Vertical slice |
+| Map table: how the mission is chosen | Preferred (most fun): everyone picks a preference, one is chosen by weighted random; needs a clear on-screen display and a good transition into play mode. Simpler fallback: everyone can select, no vote/draw. Decision pending; slice 3 plans the simple version. | Map table becomes interactable (after slice 0) |
+| Mission length and number of missions per run | Planned: a run lasts until the ship is lost (`slice-3-run-and-upgrades.md`). Mission length stays 180 s for now; a boss as the end is open | Run structure / vertical slice |
+| Reward types and drafting rules | Planned: ship upgrades, 1 of 3, during missions (`slice-3-run-and-upgrades.md`). New abilities, tokens and triggers as rewards are still open | Vertical slice |
 | Pipe post: where it earns its place | Ideas: reward/token delivery to engineering, consumables to the cockpit, token recycling | After the engineering space exists |
 | Steam lobby/relay vs. Unity Relay/Lobby | Open | Online hardening |
 | Git LFS | Plain Git for slice 0; set up before the first real art commit | First art import |

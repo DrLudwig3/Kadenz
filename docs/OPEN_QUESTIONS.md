@@ -2,6 +2,10 @@
 
 *Decided by best guess while implementing slices 1 and 2 on 2026-12-26. Each works as described; change your mind freely. "Where" says what to touch. Numbers live in `Assets/Kadenz/Settings/MissionTuning.asset` and `AbilityLibrary.asset`.*
 
+## Slice 3 (planned, not built)
+
+The run, charge, upgrades and triggered propellers are written down in `slice-3-run-and-upgrades.md`; its section 9 lists what the owner still has to decide, first of all whether each side picks upgrades for the other. The spec answers 4, 11, 15 and 16 below; the "current guess" there is what the game does today.
+
 ## Worth deciding after the first playtest
 
 | # | Question | Current guess | Where |

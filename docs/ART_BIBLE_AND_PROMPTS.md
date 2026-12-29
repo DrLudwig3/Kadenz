@@ -37,6 +37,9 @@ Built as a greybox in `Mission_Airship`; engineers see it from about 55°, pilot
 | **Propellers** (2) | An engine with a propeller on each side of the stern deck, with a row of up to 4 sockets on top of its inner side; turns faster with more tokens | **Propulsion, not a gun:** rounded cream or wooden engine, brass rings, big visible blades at the back, no barrel |
 | **Stern deck** | Round, free in the middle, with a ring marking where cargo lands | A landing place |
 | **Battery** | Glowing turquoise cell between brass caps, about knee-high; the pilot's crate has a balloon in the same colour | Valuable. Turquoise is reserved for cargo and the machine room door |
+| **Charge** (planned, slice 3; replaces the turquoise battery) | Glowing liquid in glass with brass caps. **Yellow = pilot, blue = engineers;** small batteries, their crates and the landing ring are half and half. One big battery of each colour at the machine room, power stations on the ground glow yellow | Blue and yellow glow mean charge and nothing else. The `G` token and the pilot's energy bar turn turquoise, the pilot's shots cream |
+| **Upgrade stands** (planned, slice 3) | Three stands with a preview and a lever at the machine room, blue glow when open | A choice of three. Rarity shows as one to four rivets and a richer frame, not as a colour |
+| **Cockpit gauge** (planned, slice 3) | Glass pipe with glowing yellow liquid feeding a round brass gauge with four rings; three cards flip up beside it | Part of the cockpit, not a menu |
 | **Out of order** | The gun is complete but scorched, with planks nailed over the niche | "Closed for repairs", comic rather than ruined |
 
 Consequences:
@@ -188,6 +191,12 @@ Use a screenshot of the greybox as image input (composition reference) if the to
 
 > PROMPT — PILOT'S SHIP
 > Straight top-down orthographic view of one Victorian steampunk airship, bow pointing up, small game sprite-like model on a plain background: a long narrow cluster of big balloons covering most of a wooden ship-shaped hull, the pointed bow and the round stern deck with a propeller on each side sticking out; outside the balloons two chunky cannons on thin catwalks on each side, all pointing forward. Must stay readable at thumbnail size. Also show it as a solid black silhouette. No text, no characters. [STYLE BLOCK]
+
+> PROMPT — BATTERIES AND CHARGE (planned, slice 3)
+> Game concept art prop sheet, plain neutral background, same high three-quarter view for all objects: a knee-high battery of thick glass with brass caps and a carrying handle, filled with glowing liquid, one half blue and the other half yellow, clearly separated; a man-high battery filled with glowing blue liquid; the same one with glowing yellow liquid; both with four brass rings marking the fill levels, shown empty, half full and full; a small countryside power station seen from above with a glowing yellow glass tank. Chunky, toy-like, readable at thumbnail size. No text, no characters. [STYLE BLOCK]
+
+> PROMPT — COCKPIT GAUGE (planned, slice 3)
+> Game user interface concept art, flat front view on a dark neutral background: a Victorian steampunk cockpit instrument for the corner of the screen. A transparent glass pipe with glowing yellow liquid comes in from the edge and feeds a round brass gauge with four rings. Beside it three brass-framed cards on small hinges, each with one large simple symbol and an empty name plate. The frames get richer from left to right, with one, two and three rivets. Compact, high contrast, readable at small size. No text. [STYLE BLOCK]
 
 **Extra negative prompt for the guns:** `propeller, jet engine, turbine, exhaust, rocket, realistic artillery, tank, balcony, railing on the catwalk`
 

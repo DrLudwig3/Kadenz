@@ -7,6 +7,7 @@
 - **Slices 1 and 2 are built (2026-12-26)**, including a walkable engineering deck. All human checkpoints are pending. Best guesses for the owner to confirm: `docs/OPEN_QUESTIONS.md`.
 - **Engineers' ship rebuilt (2026-12-28)** from the owner's sketch, see "Airship layout" below. Next: the owner tries it (navigation with the lower rear gondolas, throwing, size).
 - **Cargo and propellers added (2026-12-28)** on the owner's request, see "Cargo and propellers" below.
+- **Slice 3 is planned, not started (2026-12-29):** `docs/slice-3-run-and-upgrades.md` (run, charge, upgrades, destinations, triggered propellers) is a draft waiting for the owner's approval. Do not build it before that.
 - **Slice 0:** treated as done by the owner (2026-12-26); the two-person playtest is still to come.
 - **Active WP:** none. Slice 0 is complete (WP0–WP8 done). First human feedback round (2026-11-28) applied, see "Feedback round 1", plus the requested crew room toys (vending machine, carrying, drinking, throwing, catching). Waiting for the next playtest.
 - **History and reasons:** `docs/design/DECISION_LOG.md` records every request, decision and lesson learned (planning and implementation).
@@ -204,7 +205,8 @@ Self-tested in Play mode with virtual keyboard and mouse: lob caught with Q (fly
 ## Next steps
 
 - Owner plays the mission (alone with **Fly alone**, then with a second person) and answers `docs/OPEN_QUESTIONS.md`.
-- Then a spec for slice 3: what is left of it after the deck is mainly enemies in the engineers' view, corruption variants and tuning the workload.
+- Owner reads `docs/slice-3-run-and-upgrades.md` and answers its section 9. After approval: branch `slice-3` from `slice-2`, start with S3-WP1.
+- Left from the old slice 3 plan and not in the new spec: enemies in the engineers' view, corruption variants, tuning the workload.
 - Second playtest: feedback round 1 (lean look, dot, stools, balcony fall) and the cans (vending machine lob + catch practice, prompts, HUD, throw/aim, hits, catch). Feed tuning feedback into `HubTuning.asset`.
 - Stretch WP9 (teacup throw) is largely covered by the can throw; a teacup would reuse `DashableProp` + `CanSupply`'s carry/throw path.
 

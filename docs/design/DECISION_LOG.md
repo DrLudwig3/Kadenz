@@ -233,6 +233,21 @@ The design export from the separate planning conversation (concept, implementati
 | **Pilot catches crates; a battery lands on the round stern deck** and is carried to the machine room, as currency for later upgrades | Owner: gives both seats a shared goal. Direct upgrades would be too strong, rare tokens were rejected |
 | **Two propellers beside the stern take several tokens each** and work without a trigger | Owner; what they do is a placeholder, their use will change |
 
+## 29.12.2026 — Run and upgrades planned (slice 3)
+
+**Request:** write down the ideas about batteries, upgrades, the run and the propellers. Result: `docs/slice-3-run-and-upgrades.md`, a draft; nothing is built.
+
+| Decision | Reason |
+|---|---|
+| **Roguelike run:** upgrades last until the ship is lost; the crew picks the next, harder destination | Owner. Replaces Claude's proposal that upgrades last one mission |
+| **Two big batteries**, pilot yellow and engineers blue, instead of points and prices or one shared battery | Owner: gives a choice of where the charge goes, and needs no shop |
+| **Small batteries glow in both colours**, other sources in one | Owner: it felt odd that both sides use the same resource; now the colour says what fits where |
+| **Engineers choose at three stands with levers, the pilot on a cockpit panel** | Owner. Rejected: three crates flying past for the pilot, because the charge is already on board |
+| **Each side sees only its own options** | Owner leans this way: split information is part of the fun. Replaces a shared board |
+| **Overfilling raises the rarity** of the same upgrades | Owner, as an add-on after the basic choice |
+| **Two kinds of propeller:** constant bonus, or a sequence fired by an event | Owner: both are passive, but one is still set off by something |
+| Proposed, not confirmed: each side picks for the other; charge as the word; same three options improve while waiting; `G` and the energy bar turn turquoise | See the spec, sections 1 and 9 |
+
 ## Lessons learned (technical)
 
 - **Unity primitives:** the cylinder primitive's collider is a capsule; use flat convex colliders for anything players can run into.
@@ -258,6 +273,7 @@ The design export from the separate planning conversation (concept, implementati
 | `docs/slice-0-crew-room.md` | Binding spec for the current slice |
 | `docs/ART_BIBLE_AND_PROMPTS.md` | Art direction and image-generation prompts |
 | `docs/slice-1-sequence-core.md`, `docs/slice-2-pilot-greybox.md` | Specs of slices 1 and 2, with what was built differently |
+| `docs/slice-3-run-and-upgrades.md` | Draft spec of slice 3, waiting for approval |
 | `docs/OPEN_QUESTIONS.md` | Best guesses waiting for the owner |
 | `docs/PARKING_LOT.md` | Parked questions and working agreements |
 | `docs/SETUP_CHECKLIST.md` | One-time setup for the human |
